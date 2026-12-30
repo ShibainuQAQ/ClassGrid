@@ -1,4 +1,4 @@
-# ClassGrid 课表（WakeUp 课程表复刻版）
+# ClassGrid 课表
 
 轻量、高颜值、高度自定义的现代大学课程表应用，支持 Web / PWA 与 Android `.apk`。基于 React 19 + TypeScript + Vite + Tailwind CSS v4 + Capacitor 打造，数据完全保存在本地浏览器 / 设备中。
 
