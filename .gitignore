@@ -1,0 +1,29 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+release/
+*.log
+.DS_Store
+Thumbs.db
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Android / Gradle generated artifacts
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/.idea/
+android/captures/
+android/app/release/
+*.keystore
+*.jks
+
+# Environment files
+.env
+.env.local
+.env.*.local
