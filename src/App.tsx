@@ -17,6 +17,7 @@ import { CountdownModal } from './components/CountdownModal';
 import { StandaloneTodayWidget, WidgetStudioModal } from './components/WidgetStudioModal';
 import { playChimeSound, ReminderSettingsModal } from './components/ReminderSettingsModal';
 import { GlobalSettingsModal } from './components/GlobalSettingsModal';
+import { isStarPopupHidden, WelcomeStarModal } from './components/WelcomeStarModal';
 import { UpdateModal } from './components/UpdateModal';
 import { ToastContainer } from './components/ToastContainer';
 import { ActiveModal, UpdateCheckResult } from './types/schedule';
@@ -54,7 +55,7 @@ const AppShell: React.FC = () => {
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('widget') === 'today';
 
-  // Automatic silent version check on app launch (respects 全局设置 -> 自动检查更新)
+  // Check shared screenshot intent on launch, otherwise show Star & feedback welcome popup
   useEffect(() => {
     if (isStandaloneWidget) return;
     consumePendingSharedScreenshot().then((dataUrl) => {
@@ -64,6 +65,8 @@ const AppShell: React.FC = () => {
           initialTab: 'screenshot',
           initialScreenshotDataUrl: dataUrl,
         });
+      } else if (!isStarPopupHidden()) {
+        setModal((prev) => prev ?? { type: 'welcomeStar' });
       }
     });
     return subscribeSharedScreenshot((dataUrl) => {
@@ -320,6 +323,9 @@ const AppShell: React.FC = () => {
             onOpenModal={setModal}
             onClose={() => setModal(null)}
           />
+        )}
+        {modal?.type === 'welcomeStar' && (
+          <WelcomeStarModal onClose={() => setModal(null)} />
         )}
         {modal?.type === 'update' && (
           <UpdateModal

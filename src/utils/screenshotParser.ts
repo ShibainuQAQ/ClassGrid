@@ -22,7 +22,7 @@ export interface OcrImageResult {
   blocks: OcrBlock[];
 }
 
-export type VisionAiPresetId = 'zhipu' | 'qwen' | 'siliconflow' | 'custom';
+export type VisionAiPresetId = 'deepseek' | 'zhipu' | 'qwen' | 'siliconflow' | 'custom';
 
 export interface VisionAiConfig {
   presetId: VisionAiPresetId;
@@ -40,6 +40,13 @@ export interface VisionAiPreset {
 }
 
 export const VISION_AI_PRESETS: VisionAiPreset[] = [
+  {
+    id: 'deepseek',
+    name: 'DeepSeek（默认）',
+    baseUrl: 'https://api.deepseek.com/chat/completions',
+    model: 'deepseek-chat',
+    hint: '默认推荐 · Android 端自动结合离线 OCR 坐标 + DeepSeek 解析；若使用第三方视觉中转可填 DeepSeek-VL 模型名',
+  },
   {
     id: 'zhipu',
     name: '智谱 GLM-4V-Flash',
@@ -80,6 +87,10 @@ export function loadVisionAiConfig(): VisionAiConfig {
       return { presetId: def.id, baseUrl: def.baseUrl, apiKey: '', model: def.model };
     }
     const parsed = JSON.parse(raw) as Partial<VisionAiConfig>;
+    // Migrate untouched legacy v1.2.2 default (zhipu with empty apiKey) to DeepSeek
+    if (parsed.presetId === 'zhipu' && !parsed.apiKey?.trim()) {
+      return { presetId: def.id, baseUrl: def.baseUrl, apiKey: '', model: def.model };
+    }
     return {
       presetId: parsed.presetId || def.id,
       baseUrl: typeof parsed.baseUrl === 'string' ? parsed.baseUrl : def.baseUrl,
@@ -884,10 +895,31 @@ const VISION_SYSTEM_PROMPT = `你是一个精确的大学课程表截图识别�
 
 请尽量识别包括灰色「非本周」在内的全部课程，不要遗漏。`;
 
+export function formatOcrForAiPrompt(ocr: OcrImageResult): string {
+  const lines: OcrBox[] = [];
+  for (const block of ocr.blocks) {
+    if (block.lines && block.lines.length > 0) {
+      lines.push(...block.lines);
+    } else if (block.text.trim()) {
+      lines.push(block);
+    }
+  }
+  lines.sort((a, b) => (Math.abs(a.top - b.top) > 12 ? a.top - b.top : a.left - b.left));
+  const formatted = lines
+    .filter((l) => l.text.trim())
+    .map(
+      (l) =>
+        `[${Math.round(l.left)},${Math.round(l.top)}-${Math.round(l.right)},${Math.round(l.bottom)}] ${l.text.trim()}`,
+    )
+    .join('\n');
+  return `图片尺寸: ${ocr.width}x${ocr.height}\nOCR文字与坐标([left,top-right,bottom] 文本):\n${formatted || ocr.fullText}`;
+}
+
 export async function recognizeScheduleWithVisionAi(
   imageDataUrl: string,
   config: VisionAiConfig,
   tableName = '截图识别课表',
+  options?: { ocrResult?: OcrImageResult },
 ): Promise<ImportedSchedulePayload> {
   const endpoint = config.baseUrl.trim();
   const apiKey = config.apiKey.trim();
@@ -896,43 +928,83 @@ export async function recognizeScheduleWithVisionAi(
     throw new Error('请先填写完整的接口地址（Base URL）、API Key 和模型名称');
   }
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.1,
-      messages: [
-        { role: 'system', content: VISION_SYSTEM_PROMPT },
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: '请识别这张课表截图中的所有课程，严格按要求的 JSON 数组返回。' },
-            { type: 'image_url', image_url: { url: imageDataUrl } },
-          ],
-        },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`AI 接口请求失败 (HTTP ${res.status})${errText ? `：${errText.slice(0, 140)}` : ''}`);
-  }
-
-  const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
+  const callChatApi = async (messages: unknown[]) => {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        messages,
+      }),
+    });
+    const textBody = await res.text().catch(() => '');
+    return { res, textBody };
   };
-  const msgContent = data.choices?.[0]?.message?.content;
-  const text =
-    typeof msgContent === 'string'
+
+  const extractContent = (jsonStr: string): string => {
+    const data = JSON.parse(jsonStr) as {
+      choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
+    };
+    const msgContent = data.choices?.[0]?.message?.content;
+    return typeof msgContent === 'string'
       ? msgContent
       : Array.isArray(msgContent)
         ? msgContent.map((p) => p.text || '').join('\n')
         : '';
+  };
+
+  const runTextOcrMode = async (ocr: OcrImageResult) => {
+    const promptText = `以下是课表截图经离线 OCR 提取的文字及像素坐标，请根据横纵坐标对应「星期」列与「节次」行还原所有课程，严格返回要求的 JSON 数组：\n\n${formatOcrForAiPrompt(ocr)}`;
+    const { res, textBody } = await callChatApi([
+      { role: 'system', content: VISION_SYSTEM_PROMPT },
+      { role: 'user', content: promptText },
+    ]);
+    if (!res.ok) {
+      throw new Error(`AI 接口请求失败 (HTTP ${res.status})${textBody ? `：${textBody.slice(0, 140)}` : ''}`);
+    }
+    const content = extractContent(textBody);
+    if (!content) {
+      throw new Error('AI 接口未返回有效文本内容');
+    }
+    return parseVisionAiResponse(content, tableName);
+  };
+
+  // Official DeepSeek endpoint is text-only: automatically pair with native OCR coordinates when available
+  if (options?.ocrResult && endpoint.includes('api.deepseek.com')) {
+    return runTextOcrMode(options.ocrResult);
+  }
+
+  const { res, textBody } = await callChatApi([
+    { role: 'system', content: VISION_SYSTEM_PROMPT },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: '请识别这张课表截图中的所有课程，严格按要求的 JSON 数组返回。' },
+        { type: 'image_url', image_url: { url: imageDataUrl } },
+      ],
+    },
+  ]);
+
+  if (!res.ok) {
+    const isUnsupportedImage =
+      (res.status === 400 || res.status === 422) &&
+      /image_url|image|vision|multimodal|content|type/i.test(textBody);
+    if (isUnsupportedImage && options?.ocrResult) {
+      return runTextOcrMode(options.ocrResult);
+    }
+    if (isUnsupportedImage && endpoint.includes('api.deepseek.com')) {
+      throw new Error(
+        'DeepSeek 官方接口暂不支持网页端直接传图。请使用 Android APK（会自动结合离线 ML Kit OCR + DeepSeek 精确解析），或切换为支持视觉传图的预设（智谱 GLM-4V-Flash / 通义千问 Qwen-VL / 硅基流动 Qwen2.5-VL）。',
+      );
+    }
+    throw new Error(`AI 接口请求失败 (HTTP ${res.status})${textBody ? `：${textBody.slice(0, 140)}` : ''}`);
+  }
+
+  const text = extractContent(textBody);
   if (!text) {
     throw new Error('AI 接口未返回有效文本内容');
   }

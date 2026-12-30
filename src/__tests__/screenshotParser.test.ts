@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatOcrForAiPrompt,
   OcrImageResult,
   parseOcrGridToSchedule,
   parseVisionAiResponse,
+  VISION_AI_PRESETS,
 } from '../utils/screenshotParser';
 
 describe('screenshotParser', () => {
@@ -167,5 +169,34 @@ describe('screenshotParser', () => {
     expect(res.courseTimes[1].day).toBe(4);
     expect(res.courseTimes[1].type).toBe(1);
     expect(res.courseTimes[1].room).toBe('X4102');
+  });
+
+  it('defaults AI preset to DeepSeek and formats OCR coordinates cleanly for DeepSeek text parsing', () => {
+    expect(VISION_AI_PRESETS[0].id).toBe('deepseek');
+    expect(VISION_AI_PRESETS[0].baseUrl).toBe('https://api.deepseek.com/chat/completions');
+    expect(VISION_AI_PRESETS[0].model).toBe('deepseek-chat');
+
+    const ocr: OcrImageResult = {
+      width: 1080,
+      height: 1920,
+      fullText: '高等数学 X2215',
+      blocks: [
+        {
+          text: '高等数学',
+          left: 120,
+          top: 300,
+          right: 260,
+          bottom: 340,
+          lines: [
+            { text: '高等数学', left: 120, top: 300, right: 260, bottom: 340 },
+            { text: 'X2215', left: 120, top: 350, right: 220, bottom: 380 },
+          ],
+        },
+      ],
+    };
+    const formatted = formatOcrForAiPrompt(ocr);
+    expect(formatted).toContain('图片尺寸: 1080x1920');
+    expect(formatted).toContain('[120,300-260,340] 高等数学');
+    expect(formatted).toContain('[120,350-220,380] X2215');
   });
 });

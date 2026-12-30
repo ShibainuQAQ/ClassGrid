@@ -256,12 +256,18 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         return;
       }
       if (!aiConfig.apiKey.trim()) {
-        setError('使用 AI 视觉大模型前，请先填写 API Key（例如智谱 GLM-4V-Flash 免费 Key）');
+        setError('使用 AI 视觉大模型前，请先填写 API Key（默认 DeepSeek，亦可选智谱 / 千问 / 硅基流动）');
         return;
       }
       setRecognizing(true);
       try {
-        const result = await recognizeScheduleWithVisionAi(screenshotDataUrl, aiConfig, name);
+        let ocrResult;
+        if (nativeOcrReady && aiConfig.baseUrl.includes('api.deepseek.com')) {
+          ocrResult = await runNativeScreenshotOcr(screenshotDataUrl);
+        }
+        const result = await recognizeScheduleWithVisionAi(screenshotDataUrl, aiConfig, name, {
+          ocrResult,
+        });
         setLoadedPreview(result);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'AI 识别失败');
@@ -748,7 +754,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                       <span>AI 视觉大模型（高精度）</span>
                     </div>
                     <div className="text-[10.5px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                      网页与手机通用 · 支持智谱免费 GLM-4V / 千问 / 自定义
+                      默认 DeepSeek · 亦支持智谱 / 千问 / 硅基流动 / 自定义
                     </div>
                   </button>
                 </div>
@@ -871,6 +877,15 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                       })}
                     </div>
 
+                    {(() => {
+                      const activePreset = VISION_AI_PRESETS.find((p) => p.id === aiConfig.presetId);
+                      return activePreset ? (
+                        <div className="text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+                          {activePreset.hint}
+                        </div>
+                      ) : null;
+                    })()}
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <label className="block sm:col-span-2">
                         <span className="text-[11px] font-semibold block mb-1" style={{ color: 'var(--text-secondary)' }}>
@@ -897,7 +912,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                           type="text"
                           value={aiConfig.model}
                           onChange={(e) => setAiConfig((prev) => ({ ...prev, model: e.target.value }))}
-                          placeholder="glm-4v-flash"
+                          placeholder="deepseek-chat"
                           className="w-full px-3 py-1.5 rounded-xl text-xs outline-none"
                           style={{
                             backgroundColor: 'var(--bg-surface)',

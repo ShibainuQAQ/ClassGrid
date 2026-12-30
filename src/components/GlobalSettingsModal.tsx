@@ -1,8 +1,9 @@
 import React from 'react';
-import { Info, RefreshCw, ShieldCheck, Smartphone, Sparkles, Vibrate } from 'lucide-react';
+import { Info, RefreshCw, ShieldCheck, Smartphone, Sparkles, Star, Vibrate } from 'lucide-react';
 import { Modal } from './Modal';
 import { useScheduleStore } from '../store/useScheduleStore';
 import { getWebAppVersion, GITHUB_RELEASES_URL } from '../utils/updater';
+import { AUTHOR_EMAIL } from './WelcomeStarModal';
 import { ActiveModal, UpdateCheckResult } from '../types/schedule';
 
 interface GlobalSettingsModalProps {
@@ -190,38 +191,56 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
 
         {/* About */}
         <div
-          className="rounded-2xl p-4 flex items-center justify-between gap-3"
+          className="rounded-2xl p-4 space-y-3"
           style={{ backgroundColor: 'var(--bg-subtle)' }}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
+                style={{ backgroundColor: 'var(--accent)' }}
+              >
+                <Info className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold">ClassGrid 课表 v{curVer}</div>
+                <a
+                  href={GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] hover:underline truncate block"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  github.com/ShibainuQAQ/ClassGrid · 纯净无广告
+                </a>
+                <a
+                  href={`mailto:${AUTHOR_EMAIL}?subject=${encodeURIComponent('ClassGrid 课表反馈')}`}
+                  className="text-[11px] hover:underline truncate block"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  反馈邮箱：{AUTHOR_EMAIL}
+                </a>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onOpenModal({ type: 'update', initialResult: latestUpdate ?? undefined })
+              }
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer shrink-0"
               style={{ backgroundColor: 'var(--accent)' }}
             >
-              <Info className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm font-bold">ClassGrid 课表 v{curVer}</div>
-              <a
-                href={GITHUB_RELEASES_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[11px] hover:underline truncate block"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                github.com/ShibainuQAQ/ClassGrid · 纯净无广告
-              </a>
-            </div>
+              {latestUpdate?.hasUpdate ? `更新 v${latestUpdate.latestVersion}` : '检查更新'}
+            </button>
           </div>
           <button
             type="button"
-            onClick={() =>
-              onOpenModal({ type: 'update', initialResult: latestUpdate ?? undefined })
-            }
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer shrink-0"
-            style={{ backgroundColor: 'var(--accent)' }}
+            onClick={() => onOpenModal({ type: 'welcomeStar' })}
+            className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold cursor-pointer hover:opacity-85 transition-opacity"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
           >
-            {latestUpdate?.hasUpdate ? `更新 v${latestUpdate.latestVersion}` : '检查更新'}
+            <Star className="w-3.5 h-3.5 fill-current" />
+            <span>给作者点 Star / 反馈</span>
           </button>
         </div>
       </div>

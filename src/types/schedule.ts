@@ -242,4 +242,5 @@ export type ActiveModal =
   | { type: 'widget' }
   | { type: 'reminders' }
   | { type: 'globalSettings' }
+  | { type: 'welcomeStar' }
   | { type: 'update'; initialResult?: UpdateCheckResult };
