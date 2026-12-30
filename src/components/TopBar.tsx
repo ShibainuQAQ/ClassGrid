@@ -83,6 +83,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer, onOpenModal }) => 
     return { item, daysLeft: diffDays(item.date, todayStr) };
   }, [state.countdowns, todayStr]);
 
+  const isConcise = state.globalSettings.uiMode === 'concise';
   const activeClassCount = todayResolved.slots.filter((s) => s.isCurrentWeek).length;
 
   return (
@@ -104,15 +105,18 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer, onOpenModal }) => 
               title="点击快速切换周次"
             >
               <span className="text-lg sm:text-[22px] font-bold leading-tight tracking-tight tabular-nums">
-                {today.getFullYear()}/{today.getMonth() + 1}/{today.getDate()}
+                {isConcise ? `第 ${displayWeek} 周` : `${today.getFullYear()}/${today.getMonth() + 1}/${today.getDate()}`}
               </span>
-              <span
-                className="text-xs sm:text-sm font-semibold hidden sm:inline truncate max-w-[140px]"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {activeSchedule.tableName}
-              </span>
+              {!isConcise && (
+                <span
+                  className="text-xs sm:text-sm font-semibold hidden sm:inline truncate max-w-[140px]"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {activeSchedule.tableName}
+                </span>
+              )}
             </button>
+            {!isConcise && (
             <div className="flex items-center gap-1.5 mt-0.5 text-xs">
               <button
                 type="button"
@@ -145,6 +149,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer, onOpenModal }) => 
                 </span>
               )}
             </div>
+            )}
           </div>
 
           {/* Week quick nav arrows on desktop */}

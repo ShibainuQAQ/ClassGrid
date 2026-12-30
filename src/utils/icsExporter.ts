@@ -1,4 +1,4 @@
-import { HolidayOverride, ScheduleTable, TimeTable } from '../types/schedule';
+import { DateAdjustment, HolidayOverride, ScheduleTable, TimeTable } from '../types/schedule';
 import { addDays, formatLocalDate, getWeekOneMonday, resolveDaySchedule } from './dateUtils';
 
 function escapeIcsText(text: string): string {
@@ -41,6 +41,7 @@ function formatUtcStamp(date: Date): string {
 export interface IcsExportOptions {
   reminderMinutes?: number; // 0 = no VALARM
   respectHolidays?: boolean;
+  dateAdjustments?: DateAdjustment[];
 }
 
 /**
@@ -78,6 +79,7 @@ export function generateIcsContent(
 
       const resolved = resolveDaySchedule(schedule, timeTable, week, dayOfWeek, dateStr, overrides, {
         includeOtherWeek: false,
+        dateAdjustments: options.respectHolidays === false ? [] : options.dateAdjustments,
       });
 
       for (const slot of resolved.slots) {

@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { Copy, Plus, Trash2, Wand2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { AlertTriangle, Copy, Plus, Trash2, Wand2 } from 'lucide-react';
 import { Modal } from './Modal';
 import { useScheduleStore } from '../store/useScheduleStore';
 import { TimeTable } from '../types/schedule';
-import { minutesToTime, timeToMinutes } from '../utils/dateUtils';
+import { minutesToTime, timeToMinutes, validateTimeTable } from '../utils/dateUtils';
 
 interface TimeTableModalProps {
   onClose: () => void;
@@ -14,6 +14,8 @@ export const TimeTableModal: React.FC<TimeTableModalProps> = ({ onClose }) => {
   const [editingId, setEditingId] = useState<number>(activeSchedule.timeTableId);
 
   const selected = state.timeTables.find((t) => t.id === editingId) || state.timeTables[0];
+  const validationIssues = useMemo(() => validateTimeTable(selected), [selected]);
+  const issueNodeSet = useMemo(() => new Set(validationIssues.map((i) => i.node)), [validationIssues]);
 
   const updateTable = (next: TimeTable) => {
     dispatch({ type: 'UPSERT_TIMETABLE', timeTable: next });
@@ -256,13 +258,35 @@ export const TimeTableModal: React.FC<TimeTableModalProps> = ({ onClose }) => {
           </div>
         </div>
 
+        {/* Validation Warning Banner */}
+        {validationIssues.length > 0 && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs space-y-0.5">
+            <div className="font-bold flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              检测到时间表配置错误（请注意 24 小时制）：
+            </div>
+            {validationIssues.slice(0, 4).map((issue, idx) => (
+              <div key={idx} className="pl-5">
+                • {issue.message}
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Node Rows */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {displayNodes.map((n) => (
             <div
               key={n.node}
               className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl"
-              style={{ backgroundColor: 'var(--bg-subtle)' }}
+              style={{
+                backgroundColor: issueNodeSet.has(n.node)
+                  ? 'rgba(245, 158, 11, 0.14)'
+                  : 'var(--bg-subtle)',
+                border: issueNodeSet.has(n.node)
+                  ? '1px solid rgba(245, 158, 11, 0.45)'
+                  : '1px solid transparent',
+              }}
             >
               <span className="text-xs font-bold w-12 shrink-0 tabular-nums">第 {n.node} 节</span>
               <div className="flex items-center gap-1.5 tabular-nums">

@@ -12,6 +12,11 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
+  server: {
+    watch: {
+      ignored: ['**/release/**', '**/android/**'],
+    },
+  },
   test: {
     environment: 'node',
     globals: true,

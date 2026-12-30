@@ -1,8 +1,26 @@
 import { AppState } from '../types/schedule';
+import {
+  DEFAULT_APPEARANCE,
+  DEFAULT_GLOBAL_SETTINGS,
+  DEFAULT_REMINDERS,
+} from '../data/presets';
+import { createInitialAppState } from '../data/demoSchedule';
 
 const STORAGE_KEY = 'wakeup_schedule_app_state_v1';
 const DB_NAME = 'wakeup_assets_db';
 const DB_STORE = 'wallpapers';
+
+function isUntouchedLegacyDemo(parsed: AppState): boolean {
+  if (!parsed || parsed.version >= 2) return false;
+  const first = parsed.schedules?.[0];
+  if (!first) return false;
+  return (
+    first.tableName === '2026秋·主修课表' &&
+    first.courses?.length >= 9 &&
+    first.courses.some((c) => c.id === 101 && c.courseName === '数据结构与算法') &&
+    first.courses.some((c) => c.id === 110 && c.courseName === '体育（羽毛球）')
+  );
+}
 
 export function loadAppState(): AppState | null {
   try {
@@ -12,7 +30,35 @@ export function loadAppState(): AppState | null {
     if (!parsed || !Array.isArray(parsed.schedules) || parsed.schedules.length === 0) {
       return null;
     }
-    return parsed;
+
+    // Automatically replace untouched legacy v1 demo state with clean empty v2 state
+    if (isUntouchedLegacyDemo(parsed)) {
+      return createInitialAppState();
+    }
+
+    // Safely hydrate new v2 fields onto existing user schedules
+    return {
+      ...parsed,
+      version: 2,
+      schedules: parsed.schedules.map((s) => ({
+        ...s,
+        appearance: {
+          ...DEFAULT_APPEARANCE,
+          ...s.appearance,
+        },
+      })),
+      holidayOverrides: Array.isArray(parsed.holidayOverrides) ? parsed.holidayOverrides : [],
+      dateAdjustments: Array.isArray(parsed.dateAdjustments) ? parsed.dateAdjustments : [],
+      countdowns: Array.isArray(parsed.countdowns) ? parsed.countdowns : [],
+      reminders: {
+        ...DEFAULT_REMINDERS,
+        ...(parsed.reminders || {}),
+      },
+      globalSettings: {
+        ...DEFAULT_GLOBAL_SETTINGS,
+        ...(parsed.globalSettings || {}),
+      },
+    };
   } catch {
     return null;
   }

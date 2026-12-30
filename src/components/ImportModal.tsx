@@ -215,12 +215,19 @@ export const ImportModal: React.FC<ImportModalProps> = ({ initialTab = 'edu', on
         {/* Preview Stage */}
         {preview ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>
-                解析成功！共识别 {preview.courses.length} 门课程、{preview.courseTimes.length} 个上课时段
-                {preview.timeTable ? `（含作息表：${preview.timeTable.name}）` : ''}
-              </span>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>
+                  已识别 {preview.courses.length} 门课程、{preview.courseTimes.length} 个时段，请检查是否正确
+                  {preview.timeTable ? `（含作息表：${preview.timeTable.name}）` : ''}
+                </span>
+              </div>
+              {preview.startDate && (
+                <span className="text-[11px] font-normal opacity-90 sm:ml-auto">
+                  开学第一周第一天：{preview.startDate}
+                </span>
+              )}
             </div>
 
             {preview.warnings && preview.warnings.length > 0 && (

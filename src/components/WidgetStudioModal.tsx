@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ExternalLink, Moon, Sun } from 'lucide-react';
+import { Download, ExternalLink, Moon, Plus, Sun } from 'lucide-react';
 import { Modal } from './Modal';
 import { useScheduleStore } from '../store/useScheduleStore';
 import {
@@ -12,15 +12,38 @@ import {
   WEEKDAY_NAMES_FULL,
   WEEKDAY_NAMES_SHORT,
 } from '../utils/dateUtils';
+import { downloadCanvasAsPng, renderScheduleCanvas } from '../utils/imageExporter';
 
 interface WidgetStudioModalProps {
   onClose: () => void;
 }
 
 export const WidgetStudioModal: React.FC<WidgetStudioModalProps> = ({ onClose }) => {
-  const { state, activeSchedule, activeTimeTable, currentSemesterWeek, isDark } = useScheduleStore();
+  const { state, activeSchedule, activeTimeTable, currentSemesterWeek, wallpaperDataUrl, isDark, toast } =
+    useScheduleStore();
   const [widgetDark, setWidgetDark] = useState(isDark);
   const [opacity, setOpacity] = useState(92);
+  const [showHeader, setShowHeader] = useState(true);
+  const [showDateTitle, setShowDateTitle] = useState(true);
+  const [showActionBtn, setShowActionBtn] = useState(true);
+  const [showColorBlock, setShowColorBlock] = useState(true);
+
+  const handleExportPreview = async () => {
+    try {
+      const canvas = await renderScheduleCanvas(
+        activeSchedule,
+        activeTimeTable,
+        Math.max(1, currentSemesterWeek),
+        state.holidayOverrides,
+        wallpaperDataUrl,
+        widgetDark,
+      );
+      downloadCanvasAsPng(canvas, `${activeSchedule.tableName}-小部件预览.png`);
+      toast('已生成并保存小部件预览图');
+    } catch {
+      toast('生成预览图失败', 'error');
+    }
+  };
 
   const today = new Date();
   const todayStr = getTodayStr();
@@ -78,50 +101,83 @@ export const WidgetStudioModal: React.FC<WidgetStudioModalProps> = ({ onClose })
       onClose={onClose}
       maxWidthClass="max-w-3xl"
       footer={
-        <div className="flex items-center justify-between w-full gap-2">
+        <div className="flex flex-wrap items-center justify-between w-full gap-2">
           <button
             type="button"
-            onClick={openStandaloneWidget}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer hover:opacity-90"
-            style={{ backgroundColor: 'var(--accent)' }}
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            弹出独立桌面小窗
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+            onClick={handleExportPreview}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
             style={{ backgroundColor: 'var(--bg-subtle)' }}
           >
-            关闭
+            <Download className="w-3.5 h-3.5" />
+            生成小部件预览图
           </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openStandaloneWidget}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer hover:opacity-90"
+              style={{ backgroundColor: 'var(--accent)' }}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              弹出独立桌面小窗
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
+            >
+              关闭
+            </button>
+          </div>
         </div>
       }
     >
       <div className="space-y-4">
         {/* Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-          <button
-            type="button"
-            onClick={() => setWidgetDark((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
-            style={{ backgroundColor: 'var(--bg-surface)' }}
-          >
-            {widgetDark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-            {widgetDark ? '深色毛玻璃' : '浅色毛玻璃'}
-          </button>
-          <div className="flex items-center gap-3 flex-1 max-w-xs">
-            <span className="text-xs font-semibold shrink-0">不透明度</span>
-            <input
-              type="range"
-              min={55}
-              max={100}
-              value={opacity}
-              onChange={(e) => setOpacity(Number(e.target.value))}
-              className="wakeup-slider flex-1"
-            />
-            <span className="text-xs tabular-nums w-9 text-right">{opacity}%</span>
+        <div className="space-y-3 px-4 py-3 rounded-2xl" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setWidgetDark((v) => !v)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              style={{ backgroundColor: 'var(--bg-surface)' }}
+            >
+              {widgetDark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+              {widgetDark ? '深色毛玻璃' : '浅色毛玻璃'}
+            </button>
+            <div className="flex items-center gap-3 flex-1 max-w-xs">
+              <span className="text-xs font-semibold shrink-0">不透明度</span>
+              <input
+                type="range"
+                min={55}
+                max={100}
+                value={opacity}
+                onChange={(e) => setOpacity(Number(e.target.value))}
+                className="wakeup-slider flex-1"
+              />
+              <span className="text-xs tabular-nums w-9 text-right">{opacity}%</span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3 text-xs">
+            {(
+              [
+                ['显示标题区域', showHeader, setShowHeader],
+                ['显示日期标题', showDateTitle, setShowDateTitle],
+                ['显示功能按钮', showActionBtn, setShowActionBtn],
+                ['显示色块', showColorBlock, setShowColorBlock],
+              ] as const
+            ).map(([lbl, checked, setter]) => (
+              <label key={lbl} className="flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => setter(e.target.checked)}
+                  className="accent-[var(--accent)]"
+                />
+                <span>{lbl}</span>
+              </label>
+            ))}
           </div>
         </div>
 
@@ -136,22 +192,32 @@ export const WidgetStudioModal: React.FC<WidgetStudioModalProps> = ({ onClose })
         >
           {/* 4x2 Today Courses Widget */}
           <div className="rounded-3xl p-4 shadow-xl backdrop-blur-xl" style={surfaceStyle}>
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <div className="text-xs font-bold" style={{ color: 'var(--accent)' }}>
-                  {WEEKDAY_NAMES_FULL[todayIso - 1]} · 第{Math.max(1, currentSemesterWeek)}周
+            {showHeader && (
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  {showDateTitle && (
+                    <div className="text-xs font-bold" style={{ color: 'var(--accent)' }}>
+                      {WEEKDAY_NAMES_FULL[todayIso - 1]} · 第{Math.max(1, currentSemesterWeek)}周
+                    </div>
+                  )}
+                  <div className="text-sm font-bold mt-0.5">今日课程（{todaySlots.length}）</div>
                 </div>
-                <div className="text-sm font-bold mt-0.5">今日课程（{todaySlots.length}）</div>
+                {showActionBtn ? (
+                  <Plus className="w-4 h-4 opacity-70" />
+                ) : (
+                  <span className="text-[11px] opacity-60 tabular-nums">4×2</span>
+                )}
               </div>
-              <span className="text-[11px] opacity-60 tabular-nums">4×2</span>
-            </div>
+            )}
             <div className="space-y-2">
               {todaySlots.length === 0 ? (
                 <div className="text-xs opacity-60 py-5 text-center">今天没有课，轻松一天 ☕</div>
               ) : (
                 todaySlots.slice(0, 3).map((s) => (
                   <div key={s.courseTime.id} className="flex items-center gap-2.5 text-xs">
-                    <span className="w-1 h-7 rounded-full shrink-0" style={{ backgroundColor: s.course.color }} />
+                    {showColorBlock && (
+                      <span className="w-1 h-7 rounded-full shrink-0" style={{ backgroundColor: s.course.color }} />
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="font-bold truncate">{s.course.courseName}</div>
                       <div className="text-[10px] opacity-65 truncate tabular-nums">

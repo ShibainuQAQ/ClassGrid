@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ImagePlus, Monitor, Moon, RotateCcw, Sun, Trash2 } from 'lucide-react';
+import { BookmarkCheck, ImagePlus, Monitor, Moon, RotateCcw, Sun, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
 import { useScheduleStore } from '../store/useScheduleStore';
 import { ACCENT_THEMES, BACKGROUND_GRADIENTS } from '../data/presets';
@@ -78,19 +78,33 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => 
       onClose={onClose}
       maxWidthClass="max-w-2xl"
       footer={
-        <div className="flex items-center justify-between w-full">
-          <button
-            type="button"
-            onClick={() => {
-              dispatch({ type: 'RESET_APPEARANCE' });
-              toast('已恢复默认外观设置', 'info');
-            }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            恢复默认
-          </button>
+        <div className="flex flex-wrap items-center justify-between w-full gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                dispatch({ type: 'RESET_APPEARANCE' });
+                toast('已恢复默认外观设置', 'info');
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              恢复默认
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                dispatch({ type: 'SAVE_APPEARANCE_AS_DEFAULT' });
+                toast('已将当前配置保存为新建课表的默认外观');
+              }}
+              className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            >
+              <BookmarkCheck className="w-3.5 h-3.5" />
+              设为默认配置
+            </button>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -368,7 +382,7 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => 
 
             <label className="block">
               <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-semibold">文字大小</span>
+                <span className="font-semibold">课程文字大小</span>
                 <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
                   {app.itemTextSize} px
                 </span>
@@ -380,6 +394,42 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => 
                 step={0.5}
                 value={app.itemTextSize}
                 onChange={(e) => patch({ itemTextSize: Number(e.target.value) })}
+                className="wakeup-slider w-full"
+              />
+            </label>
+
+            <label className="block">
+              <div className="flex justify-between text-xs mb-1.5">
+                <span className="font-semibold">表头文字大小</span>
+                <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                  {app.headerTextSize} px
+                </span>
+              </div>
+              <input
+                type="range"
+                min={10}
+                max={15}
+                step={0.5}
+                value={app.headerTextSize}
+                onChange={(e) => patch({ headerTextSize: Number(e.target.value) })}
+                className="wakeup-slider w-full"
+              />
+            </label>
+
+            <label className="block">
+              <div className="flex justify-between text-xs mb-1.5">
+                <span className="font-semibold">非本周课程不透明比</span>
+                <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                  {Math.round(app.otherWeekAlpha * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.15}
+                max={0.85}
+                step={0.05}
+                value={app.otherWeekAlpha}
+                onChange={(e) => patch({ otherWeekAlpha: Number(e.target.value) })}
                 className="wakeup-slider w-full"
               />
             </label>
@@ -441,11 +491,90 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => 
                 ))}
               </div>
             </div>
+
+            <div>
+              <span className="text-[11px] font-semibold block mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                界面文字颜色
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ['auto', '跟随主题'],
+                    ['white', '纯白'],
+                    ['dark', '深色'],
+                  ] as const
+                ).map(([m, lbl]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => patch({ uiTextColorMode: m })}
+                    className="py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: app.uiTextColorMode === m ? 'var(--accent)' : 'var(--bg-surface)',
+                      color: app.uiTextColorMode === m ? '#FFFFFF' : 'var(--text-primary)',
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {app.borderStyle !== 'none' && (
+              <div className="flex flex-col justify-end gap-1.5">
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                  边框颜色
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => patch({ borderUseCardColor: !app.borderUseCardColor })}
+                    className="px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: app.borderUseCardColor ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                      color: app.borderUseCardColor ? 'var(--accent)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {app.borderUseCardColor ? '已跟随格子颜色' : '使用格子颜色'}
+                  </button>
+                  {!app.borderUseCardColor && (
+                    <input
+                      type="color"
+                      value={app.borderColor}
+                      onChange={(e) => patch({ borderColor: e.target.value })}
+                      className="w-8 h-8 rounded-lg border-0 p-0 cursor-pointer bg-transparent"
+                    />
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
         {/* Display Toggles */}
         <section className="rounded-2xl p-2 divide-y divide-black/5 dark:divide-white/5" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+          <ToggleRow
+            label="课程文字颜色叠加格子颜色"
+            desc="WakeUp 清透浅色卡片风格（浅底彩字）"
+            checked={app.tintTextWithCardColor}
+            onChange={(v) => patch({ tintTextWithCardColor: v })}
+          />
+          <ToggleRow
+            label="格子文字水平居中"
+            checked={app.textAlignCenter}
+            onChange={(v) => patch({ textAlignCenter: v })}
+          />
+          <ToggleRow
+            label="格子文字竖直居中"
+            checked={app.textVerticalCenter}
+            onChange={(v) => patch({ textVerticalCenter: v })}
+          />
+          <ToggleRow
+            label="深色模式时覆盖课表主题"
+            desc="开启后夜间模式自动隐藏浅色背景壁纸"
+            checked={app.overrideThemeInDark}
+            onChange={(v) => patch({ overrideThemeInDark: v })}
+          />
           <ToggleRow label="显示周六" checked={app.showSat} onChange={(v) => patch({ showSat: v })} />
           <ToggleRow label="显示周日" checked={app.showSun} onChange={(v) => patch({ showSun: v })} />
           <ToggleRow
@@ -467,19 +596,44 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => 
           />
           <ToggleRow label="显示顶部日期" checked={app.showDate} onChange={(v) => patch({ showDate: v })} />
           <ToggleRow
-            label="在课程格子内显示教师"
+            label="在格子内显示上课地点"
+            checked={app.showRoom}
+            onChange={(v) => patch({ showRoom: v })}
+          />
+          <ToggleRow
+            label="上课地点前显示 @"
+            checked={app.showRoomPrefix}
+            onChange={(v) => patch({ showRoomPrefix: v })}
+          />
+          <ToggleRow
+            label="在格子内显示授课老师"
             checked={app.showTeacher}
             onChange={(v) => patch({ showTeacher: v })}
           />
           <ToggleRow
-            label="教室前显示 @ 符号"
-            checked={app.showRoomPrefix}
-            onChange={(v) => patch({ showRoomPrefix: v })}
+            label="在格子内显示备注"
+            checked={app.showNote}
+            onChange={(v) => patch({ showNote: v })}
+          />
+          <ToggleRow
+            label="在格子内显示上课时间"
+            checked={app.showCourseTime}
+            onChange={(v) => patch({ showCourseTime: v })}
           />
           <ToggleRow
             label="显示背景网格参考线"
             checked={app.showGridLines}
             onChange={(v) => patch({ showGridLines: v })}
+          />
+          <ToggleRow
+            label="课表下方增加留白区域"
+            checked={app.bottomBlankSpace}
+            onChange={(v) => patch({ bottomBlankSpace: v })}
+          />
+          <ToggleRow
+            label="显示空课表引导卡片"
+            checked={app.showEmptyView}
+            onChange={(v) => patch({ showEmptyView: v })}
           />
         </section>
       </div>

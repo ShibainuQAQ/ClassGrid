@@ -5,6 +5,8 @@ import {
   CountdownItem,
   Course,
   CourseTime,
+  DateAdjustment,
+  GlobalSettings,
   HolidayOverride,
   ImportedSchedulePayload,
   ReminderSettings,
@@ -14,7 +16,12 @@ import {
 import { DEFAULT_APPEARANCE, WAKEUP_COURSE_COLORS } from '../data/presets';
 import { createInitialAppState } from '../data/demoSchedule';
 import { deleteWallpaperImage, getWallpaperImage, loadAppState, saveAppState } from '../utils/storage';
-import { getCurrentSemesterWeek } from '../utils/dateUtils';
+import {
+  getCurrentSemesterWeek,
+  removeSingleWeekFromCourseTime,
+  shiftScheduleWeeks,
+  swapScheduleWeeks,
+} from '../utils/dateUtils';
 
 export type ToastKind = 'success' | 'error' | 'info';
 
@@ -35,17 +42,30 @@ type Action =
   | { type: 'SAVE_COURSE'; course: Omit<Course, 'id'> & { id?: number }; courseTimes: Array<Omit<CourseTime, 'id' | 'courseId'>> }
   | { type: 'ADD_COURSE_SLOT'; courseId: number; slot: Omit<CourseTime, 'id' | 'courseId'> }
   | { type: 'DELETE_COURSE_SLOT'; courseTimeId: number }
+  | { type: 'SPLIT_SINGLE_WEEK_DELETE'; courseTimeId: number; targetWeek: number }
+  | {
+      type: 'SPLIT_SINGLE_WEEK_UPDATE';
+      courseTimeId: number;
+      targetWeek: number;
+      patch: Partial<Pick<CourseTime, 'day' | 'startNode' | 'step' | 'room' | 'teacher'>>;
+    }
   | { type: 'DELETE_COURSE'; courseId: number }
   | { type: 'RANDOMIZE_COLORS' }
   | { type: 'UPDATE_APPEARANCE'; patch: Partial<AppearanceConfig> }
   | { type: 'RESET_APPEARANCE' }
+  | { type: 'SAVE_APPEARANCE_AS_DEFAULT' }
   | { type: 'UPSERT_TIMETABLE'; timeTable: TimeTable }
   | { type: 'DELETE_TIMETABLE'; id: number }
   | { type: 'UPSERT_HOLIDAY'; item: HolidayOverride }
   | { type: 'DELETE_HOLIDAY'; id: string }
+  | { type: 'UPSERT_DATE_ADJUSTMENT'; item: DateAdjustment }
+  | { type: 'DELETE_DATE_ADJUSTMENT'; id: string }
+  | { type: 'SWAP_WEEKS'; weekA: number; weekB: number }
+  | { type: 'SHIFT_WEEKS'; fromWeek: number; deltaWeeks: number }
   | { type: 'UPSERT_COUNTDOWN'; item: CountdownItem }
   | { type: 'DELETE_COUNTDOWN'; id: string }
   | { type: 'UPDATE_REMINDERS'; patch: Partial<ReminderSettings> }
+  | { type: 'UPDATE_GLOBAL_SETTINGS'; patch: Partial<GlobalSettings> }
   | { type: 'SET_ACTIVE_VIEW'; view: 'week' | 'today' }
   | { type: 'TOGGLE_MOBILE_FRAME' }
   | { type: 'RESTORE_FULL_STATE'; nextState: AppState };
@@ -79,7 +99,10 @@ function reducer(state: AppState, action: Action): AppState {
         maxWeek: action.maxWeek ?? current.maxWeek,
         nodes: action.nodes ?? current.nodes,
         timeTableId: current.timeTableId,
-        appearance: { ...DEFAULT_APPEARANCE, themeMode: current.appearance.themeMode, accentColor: current.appearance.accentColor },
+        appearance: {
+          ...(state.globalSettings.defaultAppearance ?? DEFAULT_APPEARANCE),
+          themeMode: current.appearance.themeMode,
+        },
         courses: [],
         courseTimes: [],
       };
@@ -240,6 +263,49 @@ function reducer(state: AppState, action: Action): AppState {
       });
     }
 
+    case 'SPLIT_SINGLE_WEEK_DELETE': {
+      return updateActiveSchedule(state, (s) => {
+        const nextTimes: CourseTime[] = [];
+        for (const ct of s.courseTimes) {
+          if (ct.id !== action.courseTimeId) {
+            nextTimes.push(ct);
+            continue;
+          }
+          const remaining = removeSingleWeekFromCourseTime(ct, action.targetWeek, s.maxWeek);
+          if (remaining) nextTimes.push(remaining);
+        }
+        const usedCourseIds = new Set(nextTimes.map((ct) => ct.courseId));
+        return {
+          ...s,
+          courseTimes: nextTimes,
+          courses: s.courses.filter((c) => usedCourseIds.has(c.id)),
+        };
+      });
+    }
+
+    case 'SPLIT_SINGLE_WEEK_UPDATE': {
+      return updateActiveSchedule(state, (s) => {
+        const target = s.courseTimes.find((ct) => ct.id === action.courseTimeId);
+        if (!target) return s;
+        const remaining = removeSingleWeekFromCourseTime(target, action.targetWeek, s.maxWeek);
+        const others = s.courseTimes.filter((ct) => ct.id !== action.courseTimeId);
+        const nextTimes = remaining ? [...others, remaining] : others;
+        const singleSlot: CourseTime = {
+          ...target,
+          ...action.patch,
+          id: nextNumericId(nextTimes),
+          startWeek: action.targetWeek,
+          endWeek: action.targetWeek,
+          type: 0,
+          customWeeks: undefined,
+        };
+        return {
+          ...s,
+          courseTimes: [...nextTimes, singleSlot],
+        };
+      });
+    }
+
     case 'DELETE_COURSE': {
       return updateActiveSchedule(state, (s) => ({
         ...s,
@@ -273,6 +339,17 @@ function reducer(state: AppState, action: Action): AppState {
         ...s,
         appearance: { ...DEFAULT_APPEARANCE, themeMode: s.appearance.themeMode },
       }));
+    }
+
+    case 'SAVE_APPEARANCE_AS_DEFAULT': {
+      const current = state.schedules.find((s) => s.id === state.activeScheduleId) || state.schedules[0];
+      return {
+        ...state,
+        globalSettings: {
+          ...state.globalSettings,
+          defaultAppearance: { ...current.appearance },
+        },
+      };
     }
 
     case 'UPSERT_TIMETABLE': {
@@ -316,6 +393,35 @@ function reducer(state: AppState, action: Action): AppState {
       };
     }
 
+    case 'UPSERT_DATE_ADJUSTMENT': {
+      const next = state.dateAdjustments
+        .filter((a) => a.id !== action.item.id)
+        .concat(action.item)
+        .sort((a, b) => a.fromDate.localeCompare(b.fromDate));
+      return { ...state, dateAdjustments: next };
+    }
+
+    case 'DELETE_DATE_ADJUSTMENT': {
+      return {
+        ...state,
+        dateAdjustments: state.dateAdjustments.filter((a) => a.id !== action.id),
+      };
+    }
+
+    case 'SWAP_WEEKS': {
+      return updateActiveSchedule(state, (s) => ({
+        ...s,
+        courseTimes: swapScheduleWeeks(s.courseTimes, action.weekA, action.weekB, s.maxWeek),
+      }));
+    }
+
+    case 'SHIFT_WEEKS': {
+      return updateActiveSchedule(state, (s) => ({
+        ...s,
+        courseTimes: shiftScheduleWeeks(s.courseTimes, action.fromWeek, action.deltaWeeks, s.maxWeek),
+      }));
+    }
+
     case 'UPSERT_COUNTDOWN': {
       const exists = state.countdowns.some((c) => c.id === action.item.id);
       const next = exists
@@ -334,6 +440,10 @@ function reducer(state: AppState, action: Action): AppState {
 
     case 'UPDATE_REMINDERS': {
       return { ...state, reminders: { ...state.reminders, ...action.patch } };
+    }
+
+    case 'UPDATE_GLOBAL_SETTINGS': {
+      return { ...state, globalSettings: { ...state.globalSettings, ...action.patch } };
     }
 
     case 'SET_ACTIVE_VIEW': {

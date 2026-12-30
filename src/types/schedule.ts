@@ -46,23 +46,38 @@ export interface AppearanceConfig {
   backgroundColor: string;
   backgroundGradient: string;
   backgroundImageId: string;
-  backgroundBlur: number; // 0..24 px
-  backgroundDim: number;  // -0.6 (brighten) .. +0.75 (darken)
-  itemHeight: number;     // 44..96 px per node
-  itemRadius: number;     // 0..20 px
-  itemAlpha: number;      // 0.35..1
-  itemTextSize: number;   // 10..15 px
+  backgroundBlur: number;        // 0..24 px
+  backgroundDim: number;         // -0.6 (brighten) .. +0.75 (darken)
+  itemHeight: number;            // 44..96 px per node
+  itemRadius: number;            // 0..20 px
+  itemAlpha: number;             // 0.35..1
+  itemTextSize: number;          // 10..15 px
+  headerTextSize: number;        // 10..15 px (表头文字大小)
   textColorMode: 'auto' | 'white' | 'dark';
+  uiTextColorMode: 'auto' | 'white' | 'dark'; // 界面文字颜色
+  textAlignCenter: boolean;      // 格子文字水平居中
+  textVerticalCenter: boolean;   // 格子文字竖直居中
+  tintTextWithCardColor: boolean;// 课程文字颜色叠加格子颜色（清透模式）
   borderStyle: 'none' | 'solid' | 'dashed';
+  borderUseCardColor: boolean;   // 边框使用格子颜色
+  borderColor: string;           // 格子边框颜色
+  otherWeekAlpha: number;        // 非本周课程不透明比 0.15..0.85
   showGridLines: boolean;
   showTime: boolean;
   showDate: boolean;
-  showTeacher: boolean;
-  showRoomPrefix: boolean;
-  showOtherWeekCourse: boolean;
+  showRoom: boolean;             // 在格子内显示上课地点
+  showTeacher: boolean;          // 在格子内显示授课老师
+  showNote: boolean;             // 在格子内显示备注
+  showCourseTime: boolean;       // 在格子内显示上课时间
+  showRoomPrefix: boolean;       // 上课地点前显示 @
+  showOtherWeekCourse: boolean;  // 显示非本周课程
   showSat: boolean;
   showSun: boolean;
   sundayFirst: boolean;
+  bottomBlankSpace: boolean;     // 课表下方增加留白区域
+  showEmptyView: boolean;        // 显示空视图图片/引导
+  overrideThemeInDark: boolean;  // 深色模式时覆盖课表主题
+  holidayDimLevel: number;       // 法定节假日课程置灰程度 0.2..0.85
 }
 
 export interface ScheduleTable {
@@ -86,6 +101,14 @@ export interface HolidayOverride {
   sourceWeek?: number; // optional fixed week to pull classes from
 }
 
+export interface DateAdjustment {
+  id: string;
+  fromDate: string; // YYYY-MM-DD (待移动课程的日期)
+  toDate: string;   // YYYY-MM-DD (调整后的日期)
+  mode: 'move' | 'swap'; // 移动课程 / 互换两天课程
+  label: string;
+}
+
 export interface CountdownItem {
   id: string;
   title: string;
@@ -104,6 +127,18 @@ export interface ReminderSettings {
   minutesBefore: number;
   soundEnabled: boolean;
   notifyNextDayPreview: boolean;
+  classEndReminder: boolean;    // 开启下课提醒
+  countdownReminder: boolean;   // 倒计时提醒
+  holidayDnd: boolean;          // 节假日免打扰
+  dismissAfterMinutes: number;  // 开始后几分钟消失
+}
+
+export interface GlobalSettings {
+  autoCheckUpdate: boolean;
+  hapticFeedback: boolean;
+  uiMode: 'standard' | 'concise';
+  holidayDndEnabled: boolean; // 法定节假日课程置灰显示与免打扰
+  defaultAppearance?: AppearanceConfig;
 }
 
 export interface AppState {
@@ -112,8 +147,10 @@ export interface AppState {
   schedules: ScheduleTable[];
   timeTables: TimeTable[];
   holidayOverrides: HolidayOverride[];
+  dateAdjustments: DateAdjustment[];
   countdowns: CountdownItem[];
   reminders: ReminderSettings;
+  globalSettings: GlobalSettings;
   activeView: 'week' | 'today';
   compactMobileFrame: boolean;
 }
@@ -123,6 +160,8 @@ export interface ResolvedCourseSlot {
   courseTime: CourseTime;
   isCurrentWeek: boolean;
   isMakeup?: boolean;
+  isAdjusted?: boolean;
+  isLegalHoliday?: boolean;
   startTimeText: string;
   endTimeText: string;
 }
@@ -143,6 +182,9 @@ export interface DayResolvedInfo {
   dayOfMonth: number;
   isToday: boolean;
   override?: HolidayOverride;
+  isLegalHoliday?: boolean;
+  legalHolidayName?: string;
+  adjustedLabel?: string;
   slots: ResolvedCourseSlot[];
   clusters: SlotCluster[];
 }
@@ -194,8 +236,9 @@ export type ActiveModal =
   | { type: 'appearance' }
   | { type: 'import'; initialTab?: 'edu' | 'token' | 'file' | 'excel' }
   | { type: 'export'; initialTab?: 'share' | 'file' | 'ics' | 'image' | 'backup' }
-  | { type: 'holiday' }
+  | { type: 'holiday'; initialTab?: 'dateAdjust' | 'weekAdjust' | 'holidays' }
   | { type: 'countdown' }
   | { type: 'widget' }
   | { type: 'reminders' }
+  | { type: 'globalSettings' }
   | { type: 'update'; initialResult?: UpdateCheckResult };

@@ -11,6 +11,7 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  Settings,
   Settings2,
   Smartphone,
   Timer,
@@ -98,8 +99,8 @@ export const FunctionDrawer: React.FC<FunctionDrawerProps> = ({
       onClick: () => openAndClose({ type: 'scheduleManager' }),
     },
     {
-      label: '调休补课',
-      desc: `${state.holidayOverrides.length} 条规则`,
+      label: '调课节假日',
+      desc: `${state.holidayOverrides.length + state.dateAdjustments.length} 条规则`,
       icon: <CalendarOff className="w-5 h-5" />,
       onClick: () => openAndClose({ type: 'holiday' }),
     },
@@ -120,6 +121,12 @@ export const FunctionDrawer: React.FC<FunctionDrawerProps> = ({
       desc: state.reminders.enabled ? `提前 ${state.reminders.minutesBefore} 分钟` : '未开启',
       icon: <Bell className="w-5 h-5" />,
       onClick: () => openAndClose({ type: 'reminders' }),
+    },
+    {
+      label: '全局设置',
+      desc: state.globalSettings.uiMode === 'concise' ? '简洁模式' : '标准模式·关于',
+      icon: <Settings className="w-5 h-5" />,
+      onClick: () => openAndClose({ type: 'globalSettings' }),
     },
   ];
 

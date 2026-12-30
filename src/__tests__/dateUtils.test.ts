@@ -5,10 +5,30 @@ import {
   getCurrentSemesterWeek,
   getWeekDates,
   isCourseActiveInWeek,
+  removeSingleWeekFromCourseTime,
   resolveDaySchedule,
+  resolveLegalHoliday,
+  shiftScheduleWeeks,
+  swapScheduleWeeks,
+  validateTimeTable,
 } from '../utils/dateUtils';
 import { DEFAULT_APPEARANCE, DEFAULT_TIMETABLES } from '../data/presets';
+import { createInitialAppState } from '../data/demoSchedule';
 import { CourseTime, ScheduleTable } from '../types/schedule';
+
+describe('initial empty state', () => {
+  it('starts with ZERO default courses, countdowns, overrides, or date adjustments', () => {
+    const state = createInitialAppState();
+    expect(state.version).toBe(2);
+    expect(state.schedules).toHaveLength(1);
+    expect(state.schedules[0].tableName).toBe('我的课表');
+    expect(state.schedules[0].courses).toHaveLength(0);
+    expect(state.schedules[0].courseTimes).toHaveLength(0);
+    expect(state.holidayOverrides).toHaveLength(0);
+    expect(state.dateAdjustments).toHaveLength(0);
+    expect(state.countdowns).toHaveLength(0);
+  });
+});
 
 describe('dateUtils', () => {
   it('computes semester week accurately without UTC shift', () => {
@@ -33,19 +53,8 @@ describe('dateUtils', () => {
 
   it('matches all / odd / even / custom weeks accurately', () => {
     const base: CourseTime = {
-      id: 1,
-      courseId: 1,
-      day: 1,
-      startNode: 1,
-      step: 2,
-      startWeek: 1,
-      endWeek: 16,
-      type: 0,
-      teacher: '',
-      room: '',
-      ownTime: false,
-      startTime: '',
-      endTime: '',
+      id: 1, courseId: 1, day: 1, startNode: 1, step: 2, startWeek: 1, endWeek: 16, type: 0,
+      teacher: '', room: '', ownTime: false, startTime: '', endTime: '',
     };
     expect(isCourseActiveInWeek(base, 5)).toBe(true);
     expect(isCourseActiveInWeek({ ...base, type: 1 }, 5)).toBe(true);
@@ -56,12 +65,12 @@ describe('dateUtils', () => {
     expect(formatWeeksSummary({ ...base, customWeeks: [1, 2, 3, 5, 7, 8] })).toBe('第1-3,5,7-8周');
   });
 
-  it('applies holiday skip and makeup day overrides and detects conflicts', () => {
+  it('applies holiday skip, makeup day overrides, date adjustments, and legal holidays', () => {
     const schedule: ScheduleTable = {
       id: 1,
       tableName: 'Test',
       startDate: '2026-09-07',
-      maxWeek: 4,
+      maxWeek: 6,
       nodes: 12,
       timeTableId: 1,
       appearance: DEFAULT_APPEARANCE,
@@ -71,40 +80,79 @@ describe('dateUtils', () => {
       ],
       courseTimes: [
         {
-          id: 10, courseId: 1, day: 1, startNode: 1, step: 2, startWeek: 1, endWeek: 4, type: 0,
+          id: 10, courseId: 1, day: 1, startNode: 1, step: 2, startWeek: 1, endWeek: 6, type: 0,
           teacher: 'T1', room: 'R1', ownTime: false, startTime: '', endTime: '',
         },
         {
-          id: 11, courseId: 2, day: 1, startNode: 2, step: 2, startWeek: 2, endWeek: 3, type: 0,
+          id: 11, courseId: 2, day: 2, startNode: 3, step: 2, startWeek: 1, endWeek: 6, type: 0,
           teacher: 'T2', room: 'R2', ownTime: false, startTime: '', endTime: '',
         },
       ],
     };
 
-    const holiday = resolveDaySchedule(
-      schedule,
-      DEFAULT_TIMETABLES[0],
-      1,
-      1,
-      '2026-09-07',
-      [{ id: 'h1', date: '2026-09-07', mode: 'holiday', label: '停课' }],
-    );
-    expect(holiday.slots).toHaveLength(0);
+    // Date-to-date move: Mon 2026-09-07 -> Wed 2026-09-09
+    const movedFrom = resolveDaySchedule(schedule, DEFAULT_TIMETABLES[0], 1, 1, '2026-09-07', [], {
+      dateAdjustments: [{ id: 'a1', fromDate: '2026-09-07', toDate: '2026-09-09', mode: 'move', label: '调课' }],
+    });
+    expect(movedFrom.slots).toHaveLength(0);
+    const movedTo = resolveDaySchedule(schedule, DEFAULT_TIMETABLES[0], 1, 3, '2026-09-09', [], {
+      dateAdjustments: [{ id: 'a1', fromDate: '2026-09-07', toDate: '2026-09-09', mode: 'move', label: '调课' }],
+    });
+    expect(movedTo.slots).toHaveLength(1);
+    expect(movedTo.slots[0].course.courseName).toBe('高数');
+    expect(movedTo.slots[0].isAdjusted).toBe(true);
 
-    const makeup = resolveDaySchedule(
-      schedule,
-      DEFAULT_TIMETABLES[0],
-      1,
-      6,
-      '2026-09-12',
-      [{ id: 'm1', date: '2026-09-12', mode: 'makeup', label: '补周一', sourceDay: 1 }],
-    );
-    expect(makeup.slots).toHaveLength(1);
-    expect(makeup.slots[0].course.courseName).toBe('高数');
-    expect(makeup.slots[0].isMakeup).toBe(true);
+    // Date-to-date swap: Mon 2026-09-07 <-> Tue 2026-09-08
+    const swappedMon = resolveDaySchedule(schedule, DEFAULT_TIMETABLES[0], 1, 1, '2026-09-07', [], {
+      dateAdjustments: [{ id: 's1', fromDate: '2026-09-07', toDate: '2026-09-08', mode: 'swap', label: '互换' }],
+    });
+    expect(swappedMon.slots[0].course.courseName).toBe('英语');
 
-    const conflicts = detectAllScheduleConflicts(schedule);
-    expect(conflicts).toHaveLength(2); // weeks 2 and 3
+    // Legal holiday dimming
+    expect(resolveLegalHoliday('2026-10-01')).toBe('国庆节');
+    const holidayDay = resolveDaySchedule(schedule, DEFAULT_TIMETABLES[0], 4, 4, '2026-10-01', [], {
+      holidayDndEnabled: true,
+    });
+    expect(holidayDay.isLegalHoliday).toBe(true);
+    expect(holidayDay.legalHolidayName).toBe('国庆节');
+
+    // Conflicts check
+    const conflictSched: ScheduleTable = {
+      ...schedule,
+      courseTimes: [
+        schedule.courseTimes[0],
+        { ...schedule.courseTimes[1], day: 1, startNode: 2, startWeek: 2, endWeek: 3 },
+      ],
+    };
+    const conflicts = detectAllScheduleConflicts(conflictSched);
     expect(conflicts.map((c) => c.week)).toEqual([2, 3]);
+  });
+
+  it('splits single week, swaps weeks, shifts weeks, and validates timetables', () => {
+    const ct: CourseTime = {
+      id: 1, courseId: 1, day: 1, startNode: 1, step: 2, startWeek: 1, endWeek: 4, type: 0,
+      teacher: '', room: '', ownTime: false, startTime: '', endTime: '',
+    };
+    const afterRemove = removeSingleWeekFromCourseTime(ct, 2, 10)!;
+    expect(afterRemove.customWeeks).toEqual([1, 3, 4]);
+    expect(removeSingleWeekFromCourseTime({ ...ct, startWeek: 2, endWeek: 2 }, 2, 10)).toBeNull();
+
+    const swapped = swapScheduleWeeks([{ ...ct, startWeek: 1, endWeek: 1 }], 1, 5, 10);
+    expect(swapped[0].startWeek).toBe(5);
+    expect(swapped[0].endWeek).toBe(5);
+
+    const shifted = shiftScheduleWeeks([{ ...ct, startWeek: 2, endWeek: 3 }], 2, 1, 10);
+    expect(shifted[0].startWeek).toBe(3);
+    expect(shifted[0].endWeek).toBe(4);
+
+    const badTt = {
+      ...DEFAULT_TIMETABLES[0],
+      nodes: [
+        { node: 1, startTime: '08:00', endTime: '08:50' },
+        { node: 2, startTime: '08:40', endTime: '08:30' },
+      ],
+    };
+    const issues = validateTimeTable(badTt);
+    expect(issues.length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -125,6 +125,7 @@ export const ExportShareModal: React.FC<ExportShareModalProps> = ({
     const ics = generateIcsContent(activeSchedule, activeTimeTable, state.holidayOverrides, {
       reminderMinutes: icsReminder,
       respectHolidays,
+      dateAdjustments: state.dateAdjustments,
     });
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     triggerDownload(blob, `${activeSchedule.tableName}.ics`);

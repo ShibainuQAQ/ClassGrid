@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Volume2 } from 'lucide-react';
+import { Bell, ShieldCheck, Timer, Volume2 } from 'lucide-react';
 import { Modal } from './Modal';
 import { useScheduleStore } from '../store/useScheduleStore';
 
@@ -9,7 +9,9 @@ interface ReminderSettingsModalProps {
 
 export function playChimeSound(): void {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const osc = ctx.createOscillator();
@@ -52,7 +54,7 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({ on
   return (
     <Modal
       title="上课提醒设置"
-      subtitle="在每节课开始前自动发送通知弹窗与轻柔提示音"
+      subtitle="复刻 WakeUp 提前提醒时长、下课提醒、倒计时提醒与节假日免打扰"
       onClose={onClose}
       maxWidthClass="max-w-md"
       footer={
@@ -72,9 +74,9 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({ on
             <div className="flex items-center gap-2.5">
               <Bell className="w-5 h-5" style={{ color: 'var(--accent)' }} />
               <div>
-                <div className="text-sm font-bold">开启课前提醒</div>
+                <div className="text-sm font-bold">开启上课提醒</div>
                 <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  页面保持打开时每 30 秒检查一次课程
+                  支持提前 1–60 分钟自定义提醒
                 </div>
               </div>
             </div>
@@ -93,45 +95,125 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({ on
           </div>
 
           <label className="block">
-            <span className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-              提前提醒时间
-            </span>
-            <select
+            <div className="flex justify-between text-xs mb-1.5">
+              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                提前提醒时长
+              </span>
+              <span className="font-bold tabular-nums" style={{ color: 'var(--accent)' }}>
+                提前 {r.minutesBefore} 分钟
+              </span>
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={60}
               value={r.minutesBefore}
               onChange={(e) =>
                 dispatch({ type: 'UPDATE_REMINDERS', patch: { minutesBefore: Number(e.target.value) } })
               }
-              className="w-full px-3 py-2 rounded-xl text-xs font-semibold outline-none"
-              style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-color)' }}
-            >
-              <option value={5}>提前 5 分钟</option>
-              <option value={10}>提前 10 分钟</option>
-              <option value={15}>提前 15 分钟</option>
-              <option value={20}>提前 20 分钟</option>
-              <option value={30}>提前 30 分钟</option>
-              <option value={45}>提前 45 分钟</option>
-            </select>
-          </label>
-
-          <label className="flex items-center justify-between text-xs cursor-pointer">
-            <span className="font-semibold flex items-center gap-1.5">
-              <Volume2 className="w-4 h-4" />
-              播放轻柔提示音
-            </span>
-            <input
-              type="checkbox"
-              checked={r.soundEnabled}
-              onChange={(e) =>
-                dispatch({ type: 'UPDATE_REMINDERS', patch: { soundEnabled: e.target.checked } })
-              }
-              className="accent-[var(--accent)]"
+              className="wakeup-slider w-full"
             />
           </label>
+
+          <label className="block">
+            <div className="flex justify-between text-xs mb-1.5">
+              <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                开始后几分钟消失
+              </span>
+              <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                {r.dismissAfterMinutes} 分钟
+              </span>
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={30}
+              value={r.dismissAfterMinutes}
+              onChange={(e) =>
+                dispatch({
+                  type: 'UPDATE_REMINDERS',
+                  patch: { dismissAfterMinutes: Number(e.target.value) },
+                })
+              }
+              className="wakeup-slider w-full"
+            />
+          </label>
+
+          <div className="space-y-2.5 pt-1 text-xs">
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-semibold flex items-center gap-1.5">
+                <Bell className="w-4 h-4" />
+                开启下课提醒
+              </span>
+              <input
+                type="checkbox"
+                checked={r.classEndReminder}
+                onChange={(e) =>
+                  dispatch({
+                    type: 'UPDATE_REMINDERS',
+                    patch: { classEndReminder: e.target.checked },
+                  })
+                }
+                className="accent-[var(--accent)]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-semibold flex items-center gap-1.5">
+                <Timer className="w-4 h-4" />
+                倒计时提醒（当日考试/DDL）
+              </span>
+              <input
+                type="checkbox"
+                checked={r.countdownReminder}
+                onChange={(e) =>
+                  dispatch({
+                    type: 'UPDATE_REMINDERS',
+                    patch: { countdownReminder: e.target.checked },
+                  })
+                }
+                className="accent-[var(--accent)]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-semibold flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4" />
+                法定节假日免打扰
+              </span>
+              <input
+                type="checkbox"
+                checked={r.holidayDnd}
+                onChange={(e) =>
+                  dispatch({
+                    type: 'UPDATE_REMINDERS',
+                    patch: { holidayDnd: e.target.checked },
+                  })
+                }
+                className="accent-[var(--accent)]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="font-semibold flex items-center gap-1.5">
+                <Volume2 className="w-4 h-4" />
+                播放轻柔提示音
+              </span>
+              <input
+                type="checkbox"
+                checked={r.soundEnabled}
+                onChange={(e) =>
+                  dispatch({ type: 'UPDATE_REMINDERS', patch: { soundEnabled: e.target.checked } })
+                }
+                className="accent-[var(--accent)]"
+              />
+            </label>
+          </div>
         </div>
 
         <div className="flex items-center justify-between gap-2 px-1">
           <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            系统通知状态：
+            系统通知：
             <span className="font-semibold ml-1" style={{ color: 'var(--text-primary)' }}>
               {permissionStatus === 'granted'
                 ? '已授权'
@@ -147,7 +229,7 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({ on
               type="button"
               onClick={() => {
                 playChimeSound();
-                toast('示例提醒：15 分钟后数据结构与算法 @ 教一 302', 'info');
+                toast(`示例提醒：提前 ${r.minutesBefore} 分钟提醒上课`, 'info');
               }}
               className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
               style={{ backgroundColor: 'var(--bg-subtle)' }}

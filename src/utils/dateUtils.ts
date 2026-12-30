@@ -1,6 +1,7 @@
 import {
   Course,
   CourseTime,
+  DateAdjustment,
   DayResolvedInfo,
   HolidayOverride,
   ResolvedCourseSlot,
@@ -9,6 +10,7 @@ import {
   SlotCluster,
   TimeTable,
 } from '../types/schedule';
+import { CHINA_LEGAL_HOLIDAYS_2026_2027 } from '../data/presets';
 
 export const WEEKDAY_NAMES_SHORT = ['一', '二', '三', '四', '五', '六', '日'] as const;
 export const WEEKDAY_NAMES_FULL = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'] as const;
@@ -282,9 +284,51 @@ export function buildSlotClusters(day: number, slots: ResolvedCourseSlot[]): Slo
   return clusters;
 }
 
+export function resolveLegalHoliday(dateStr: string): string | null {
+  return CHINA_LEGAL_HOLIDAYS_2026_2027[dateStr] ?? null;
+}
+
+/**
+ * Helper to fetch active/other-week slots for a raw (week, dayOfWeek) pair.
+ */
+function resolveRawDaySlots(
+  schedule: ScheduleTable,
+  timeTable: TimeTable | undefined,
+  week: number,
+  dayOfWeek: number,
+  courseMap: Map<number, Course>,
+  includeOtherWeek: boolean,
+  flags?: { isMakeup?: boolean; isAdjusted?: boolean; isLegalHoliday?: boolean },
+): ResolvedCourseSlot[] {
+  return schedule.courseTimes
+    .filter((ct) => ct.day === dayOfWeek)
+    .map((ct) => {
+      const course = courseMap.get(ct.courseId);
+      if (!course) return null;
+      const active = isCourseActiveInWeek(ct, week);
+      if (flags?.isMakeup || flags?.isAdjusted) {
+        if (!active) return null;
+      } else if (!active && !includeOtherWeek) {
+        return null;
+      }
+      const times = getSlotClockTimes(ct, timeTable);
+      return {
+        course,
+        courseTime: ct,
+        isCurrentWeek: active,
+        isMakeup: Boolean(flags?.isMakeup),
+        isAdjusted: Boolean(flags?.isAdjusted),
+        isLegalHoliday: Boolean(flags?.isLegalHoliday),
+        ...times,
+      } as ResolvedCourseSlot;
+    })
+    .filter((x): x is ResolvedCourseSlot => x !== null);
+}
+
 /**
  * Resolve all classes for a single calendar date inside a schedule,
- * applying holiday & makeup overrides.
+ * applying holiday & makeup overrides, date-to-date adjustments (日期之间调课),
+ * and built-in statutory holiday dimming (节假日置灰免打扰).
  */
 export function resolveDaySchedule(
   schedule: ScheduleTable,
@@ -293,54 +337,63 @@ export function resolveDaySchedule(
   dayOfWeek: number,
   dateStr: string,
   holidayOverrides: HolidayOverride[],
-  options?: { includeOtherWeek?: boolean; todayStr?: string },
+  options?: {
+    includeOtherWeek?: boolean;
+    todayStr?: string;
+    dateAdjustments?: DateAdjustment[];
+    holidayDndEnabled?: boolean;
+  },
 ): DayResolvedInfo {
   const includeOtherWeek = options?.includeOtherWeek ?? schedule.appearance.showOtherWeekCourse;
   const todayStr = options?.todayStr ?? getTodayStr();
+  const dateAdjustments = options?.dateAdjustments ?? [];
+  const holidayDndEnabled = options?.holidayDndEnabled ?? false;
+
   const parsed = parseLocalDate(dateStr);
   const override = holidayOverrides.find((o) => o.date === dateStr);
   const courseMap = new Map<number, Course>(schedule.courses.map((c) => [c.id, c]));
 
+  const legalHolidayName = holidayDndEnabled ? resolveLegalHoliday(dateStr) : null;
+  const isLegalHoliday = Boolean(legalHolidayName) && override?.mode !== 'makeup';
+
+  // Check date-to-date adjustments (last matching rule wins)
+  let adjustedLabel: string | undefined;
   let slots: ResolvedCourseSlot[] = [];
+
+  const toAdj = [...dateAdjustments].reverse().find((a) => a.toDate === dateStr);
+  const fromAdj = [...dateAdjustments].reverse().find((a) => a.fromDate === dateStr);
 
   if (override?.mode === 'holiday') {
     slots = [];
   } else if (override?.mode === 'makeup' && override.sourceDay) {
     const srcDay = override.sourceDay;
     const srcWeek = override.sourceWeek ?? week;
-    slots = schedule.courseTimes
-      .filter((ct) => ct.day === srcDay && isCourseActiveInWeek(ct, srcWeek))
-      .map((ct) => {
-        const course = courseMap.get(ct.courseId);
-        if (!course) return null;
-        const times = getSlotClockTimes(ct, timeTable);
-        return {
-          course,
-          courseTime: ct,
-          isCurrentWeek: true,
-          isMakeup: true,
-          ...times,
-        } as ResolvedCourseSlot;
-      })
-      .filter((x): x is ResolvedCourseSlot => x !== null);
+    slots = resolveRawDaySlots(schedule, timeTable, srcWeek, srcDay, courseMap, false, {
+      isMakeup: true,
+    });
+  } else if (toAdj) {
+    const srcDate = parseLocalDate(toAdj.fromDate);
+    const srcWeek = getCurrentSemesterWeek(schedule.startDate, srcDate);
+    const srcDay = getIsoWeekday(srcDate);
+    adjustedLabel = toAdj.label || (toAdj.mode === 'swap' ? `与${toAdj.fromDate.slice(5)}互换` : `调自${toAdj.fromDate.slice(5)}`);
+    slots = resolveRawDaySlots(schedule, timeTable, Math.max(1, srcWeek), srcDay, courseMap, false, {
+      isAdjusted: true,
+    });
+  } else if (fromAdj && fromAdj.mode === 'swap') {
+    const srcDate = parseLocalDate(fromAdj.toDate);
+    const srcWeek = getCurrentSemesterWeek(schedule.startDate, srcDate);
+    const srcDay = getIsoWeekday(srcDate);
+    adjustedLabel = fromAdj.label || `与${fromAdj.toDate.slice(5)}互换`;
+    slots = resolveRawDaySlots(schedule, timeTable, Math.max(1, srcWeek), srcDay, courseMap, false, {
+      isAdjusted: true,
+    });
+  } else if (fromAdj && fromAdj.mode === 'move') {
+    adjustedLabel = fromAdj.label || `已调至${fromAdj.toDate.slice(5)}`;
+    slots = [];
   } else {
-    slots = schedule.courseTimes
-      .filter((ct) => ct.day === dayOfWeek)
-      .map((ct) => {
-        const course = courseMap.get(ct.courseId);
-        if (!course) return null;
-        const active = isCourseActiveInWeek(ct, week);
-        if (!active && !includeOtherWeek) return null;
-        const times = getSlotClockTimes(ct, timeTable);
-        return {
-          course,
-          courseTime: ct,
-          isCurrentWeek: active,
-          isMakeup: false,
-          ...times,
-        } as ResolvedCourseSlot;
-      })
-      .filter((x): x is ResolvedCourseSlot => x !== null);
+    slots = resolveRawDaySlots(schedule, timeTable, week, dayOfWeek, courseMap, includeOtherWeek, {
+      isLegalHoliday,
+    });
   }
 
   return {
@@ -350,9 +403,149 @@ export function resolveDaySchedule(
     dayOfMonth: parsed.getDate(),
     isToday: dateStr === todayStr,
     override,
+    isLegalHoliday,
+    legalHolidayName: legalHolidayName ?? undefined,
+    adjustedLabel,
     slots,
     clusters: buildSlotClusters(dayOfWeek, slots),
   };
+}
+
+/**
+ * WakeUp "仅本周" split helper: removes `targetWeek` from `ct`.
+ * Returns the modified remaining CourseTime (or null if `targetWeek` was the only week).
+ */
+export function removeSingleWeekFromCourseTime(
+  ct: CourseTime,
+  targetWeek: number,
+  maxWeek = 30,
+): CourseTime | null {
+  const weeks = expandCourseWeeks(ct, Math.max(maxWeek, ct.endWeek, targetWeek)).filter(
+    (w) => w !== targetWeek,
+  );
+  if (weeks.length === 0) return null;
+  const startWeek = weeks[0];
+  const endWeek = weeks[weeks.length - 1];
+  const isContiguous = weeks.length === endWeek - startWeek + 1;
+  if (isContiguous) {
+    return {
+      ...ct,
+      startWeek,
+      endWeek,
+      type: 0,
+      customWeeks: undefined,
+    };
+  }
+  return {
+    ...ct,
+    startWeek,
+    endWeek,
+    type: 0,
+    customWeeks: weeks,
+  };
+}
+
+/**
+ * WakeUp "跨周调课" helper: swap all active courses between weekA and weekB.
+ */
+export function swapScheduleWeeks(
+  courseTimes: CourseTime[],
+  weekA: number,
+  weekB: number,
+  maxWeek = 30,
+): CourseTime[] {
+  if (weekA === weekB) return courseTimes;
+  return courseTimes.map((ct) => {
+    const weeks = expandCourseWeeks(ct, Math.max(maxWeek, ct.endWeek));
+    const hasA = weeks.includes(weekA);
+    const hasB = weeks.includes(weekB);
+    if (hasA === hasB) return ct;
+    const next = weeks
+      .filter((w) => w !== weekA && w !== weekB)
+      .concat(hasA ? weekB : weekA)
+      .sort((a, b) => a - b);
+    const startWeek = next[0];
+    const endWeek = next[next.length - 1];
+    const isContiguous = next.length === endWeek - startWeek + 1;
+    return {
+      ...ct,
+      startWeek,
+      endWeek,
+      type: 0,
+      customWeeks: isContiguous ? undefined : next,
+    };
+  });
+}
+
+/**
+ * WakeUp "跨周调课" helper: shift all occurrences at or after `fromWeek` by `deltaWeeks`.
+ */
+export function shiftScheduleWeeks(
+  courseTimes: CourseTime[],
+  fromWeek: number,
+  deltaWeeks: number,
+  maxWeek = 30,
+): CourseTime[] {
+  if (deltaWeeks === 0) return courseTimes;
+  const result: CourseTime[] = [];
+  for (const ct of courseTimes) {
+    const weeks = expandCourseWeeks(ct, Math.max(maxWeek, ct.endWeek));
+    const nextSet = new Set<number>();
+    for (const w of weeks) {
+      if (w >= fromWeek) {
+        const shifted = w + deltaWeeks;
+        if (shifted >= 1 && shifted <= maxWeek) nextSet.add(shifted);
+      } else {
+        nextSet.add(w);
+      }
+    }
+    const next = [...nextSet].sort((a, b) => a - b);
+    if (next.length === 0) continue;
+    const startWeek = next[0];
+    const endWeek = next[next.length - 1];
+    const isContiguous = next.length === endWeek - startWeek + 1;
+    result.push({
+      ...ct,
+      startWeek,
+      endWeek,
+      type: 0,
+      customWeeks: isContiguous ? undefined : next,
+    });
+  }
+  return result;
+}
+
+export interface TimeTableValidationIssue {
+  node: number;
+  message: string;
+}
+
+/**
+ * Validate a TimeTable for WakeUp's "提示时间表配置错误".
+ */
+export function validateTimeTable(timeTable: TimeTable): TimeTableValidationIssue[] {
+  const issues: TimeTableValidationIssue[] = [];
+  const sorted = [...timeTable.nodes].sort((a, b) => a.node - b.node);
+  for (let i = 0; i < sorted.length; i++) {
+    const cur = sorted[i];
+    const s = timeToMinutes(cur.startTime);
+    const e = timeToMinutes(cur.endTime);
+    if (s < 0 || e < 0) {
+      issues.push({ node: cur.node, message: `第 ${cur.node} 节时间格式无效` });
+      continue;
+    }
+    if (e <= s) {
+      issues.push({ node: cur.node, message: `第 ${cur.node} 节结束时间须晚于开始时间` });
+    }
+    if (i > 0) {
+      const prev = sorted[i - 1];
+      const pe = timeToMinutes(prev.endTime);
+      if (pe > 0 && s < pe) {
+        issues.push({ node: cur.node, message: `第 ${cur.node} 节开始时间与第 ${prev.node} 节重叠` });
+      }
+    }
+  }
+  return issues;
 }
 
 /**

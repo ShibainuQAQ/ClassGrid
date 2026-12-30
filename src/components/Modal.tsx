@@ -30,7 +30,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-3 sm:p-5 bg-black/45 backdrop-blur-[3px] animate-fade-in`}
+      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-3 sm:p-5 bg-black/45 backdrop-blur-[3px]`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

@@ -16,6 +16,7 @@ import { HolidayOverrideModal } from './components/HolidayOverrideModal';
 import { CountdownModal } from './components/CountdownModal';
 import { StandaloneTodayWidget, WidgetStudioModal } from './components/WidgetStudioModal';
 import { playChimeSound, ReminderSettingsModal } from './components/ReminderSettingsModal';
+import { GlobalSettingsModal } from './components/GlobalSettingsModal';
 import { UpdateModal } from './components/UpdateModal';
 import { ToastContainer } from './components/ToastContainer';
 import { ActiveModal, UpdateCheckResult } from './types/schedule';
@@ -34,9 +35,9 @@ const AppShell: React.FC = () => {
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('widget') === 'today';
 
-  // Automatic silent version check on app launch
+  // Automatic silent version check on app launch (respects 全局设置 -> 自动检查更新)
   useEffect(() => {
-    if (isStandaloneWidget) return;
+    if (isStandaloneWidget || !state.globalSettings.autoCheckUpdate) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
@@ -54,9 +55,9 @@ const AppShell: React.FC = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isStandaloneWidget]);
+  }, [isStandaloneWidget, state.globalSettings.autoCheckUpdate]);
 
-  // Background reminder loop
+  // Background reminder loop (honors holidayDnd, classEndReminder, countdownReminder)
   useEffect(() => {
     if (!state.reminders.enabled || isStandaloneWidget) return;
     const check = () => {
@@ -72,27 +73,69 @@ const AppShell: React.FC = () => {
         todayIso,
         todayStr,
         state.holidayOverrides,
-        { includeOtherWeek: false, todayStr },
+        {
+          includeOtherWeek: false,
+          todayStr,
+          dateAdjustments: state.dateAdjustments,
+          holidayDndEnabled: state.globalSettings.holidayDndEnabled,
+        },
       );
 
-      for (const slot of info.slots) {
-        const startMin = timeToMinutes(slot.startTimeText);
-        if (startMin < 0) continue;
-        const delta = startMin - nowMin;
-        const key = `${todayStr}-${slot.courseTime.id}`;
-        if (
-          delta > 0 &&
-          delta <= state.reminders.minutesBefore &&
-          !notifiedKeysRef.current.has(key)
-        ) {
-          notifiedKeysRef.current.add(key);
-          const msg = `${delta} 分钟后上课：${slot.course.courseName}${
-            slot.courseTime.room ? ` @ ${slot.courseTime.room}` : ''
-          }`;
-          toast(msg, 'info');
-          if (state.reminders.soundEnabled) playChimeSound();
-          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            new Notification('WakeUp 课程提醒', { body: msg, icon: '/icon.svg' });
+      // Skip course reminders on statutory holidays when holidayDnd is enabled
+      const skipCourseNotify = state.reminders.holidayDnd && info.isLegalHoliday;
+
+      if (!skipCourseNotify) {
+        for (const slot of info.slots) {
+          const startMin = timeToMinutes(slot.startTimeText);
+          const endMin = timeToMinutes(slot.endTimeText);
+          if (startMin >= 0) {
+            const delta = startMin - nowMin;
+            const key = `start-${todayStr}-${slot.courseTime.id}`;
+            if (
+              delta > 0 &&
+              delta <= state.reminders.minutesBefore &&
+              !notifiedKeysRef.current.has(key)
+            ) {
+              notifiedKeysRef.current.add(key);
+              const msg = `${delta} 分钟后上课：${slot.course.courseName}${
+                slot.courseTime.room ? ` @ ${slot.courseTime.room}` : ''
+              }`;
+              toast(msg, 'info');
+              if (state.reminders.soundEnabled) playChimeSound();
+              if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                new Notification('ClassGrid 上课提醒', { body: msg, icon: '/icon.svg' });
+              }
+            }
+          }
+
+          if (state.reminders.classEndReminder && endMin > 0) {
+            const endDelta = endMin - nowMin;
+            const endKey = `end-${todayStr}-${slot.courseTime.id}`;
+            if (endDelta >= 0 && endDelta <= 1 && !notifiedKeysRef.current.has(endKey)) {
+              notifiedKeysRef.current.add(endKey);
+              const msg = `下课提醒：「${slot.course.courseName}」即将下课`;
+              toast(msg, 'info');
+              if (state.reminders.soundEnabled) playChimeSound();
+              if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                new Notification('ClassGrid 下课提醒', { body: msg, icon: '/icon.svg' });
+              }
+            }
+          }
+        }
+      }
+
+      // Countdown reminders on the target date
+      if (state.reminders.countdownReminder) {
+        for (const cd of state.countdowns) {
+          if (cd.date !== todayStr) continue;
+          const cdKey = `cd-${todayStr}-${cd.id}`;
+          if (!notifiedKeysRef.current.has(cdKey)) {
+            notifiedKeysRef.current.add(cdKey);
+            const msg = `今日倒数日提醒：${cd.title}${cd.location ? ` · ${cd.location}` : ''}`;
+            toast(msg, 'info');
+            if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+              new Notification('ClassGrid 倒计时提醒', { body: msg, icon: '/icon.svg' });
+            }
           }
         }
       }
@@ -103,6 +146,9 @@ const AppShell: React.FC = () => {
   }, [
     state.reminders,
     state.holidayOverrides,
+    state.dateAdjustments,
+    state.globalSettings.holidayDndEnabled,
+    state.countdowns,
     activeSchedule,
     activeTimeTable,
     currentSemesterWeek,
@@ -176,10 +222,19 @@ const AppShell: React.FC = () => {
         {modal?.type === 'export' && (
           <ExportShareModal initialTab={modal.initialTab} onClose={() => setModal(null)} />
         )}
-        {modal?.type === 'holiday' && <HolidayOverrideModal onClose={() => setModal(null)} />}
+        {modal?.type === 'holiday' && (
+          <HolidayOverrideModal initialTab={modal.initialTab} onClose={() => setModal(null)} />
+        )}
         {modal?.type === 'countdown' && <CountdownModal onClose={() => setModal(null)} />}
         {modal?.type === 'widget' && <WidgetStudioModal onClose={() => setModal(null)} />}
         {modal?.type === 'reminders' && <ReminderSettingsModal onClose={() => setModal(null)} />}
+        {modal?.type === 'globalSettings' && (
+          <GlobalSettingsModal
+            latestUpdate={latestUpdate}
+            onOpenModal={setModal}
+            onClose={() => setModal(null)}
+          />
+        )}
         {modal?.type === 'update' && (
           <UpdateModal
             initialResult={modal.initialResult}

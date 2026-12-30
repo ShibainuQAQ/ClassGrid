@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Layers, Plus } from 'lucide-react';
+import { AlertTriangle, Download, FileUp, Layers, Plus, Sparkles } from 'lucide-react';
 import { useScheduleStore } from '../store/useScheduleStore';
 import {
   getWeekDates,
@@ -76,14 +76,27 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
         wd.dayOfWeek,
         wd.dateStr,
         state.holidayOverrides,
+        {
+          dateAdjustments: state.dateAdjustments,
+          holidayDndEnabled: state.globalSettings.holidayDndEnabled,
+        },
       ),
     );
-  }, [weekDates, activeSchedule, activeTimeTable, displayWeek, state.holidayOverrides]);
+  }, [
+    weekDates,
+    activeSchedule,
+    activeTimeTable,
+    displayWeek,
+    state.holidayOverrides,
+    state.dateAdjustments,
+    state.globalSettings.holidayDndEnabled,
+  ]);
 
   const rowHeight = app.itemHeight;
   const totalHeight = activeSchedule.nodes * rowHeight;
   const colCount = weekDates.length;
   const displayMonth = weekDates[0]?.month ?? new Date().getMonth() + 1;
+  const isScheduleEmpty = activeSchedule.courses.length === 0;
 
   // Compute current time indicator line inside today's column
   const currentTimeLineY = useMemo(() => {
@@ -109,11 +122,20 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
     return null;
   }, [activeTimeTable.nodes, activeSchedule.nodes, nowMinutes, rowHeight]);
 
-  // Background style layer
+  // Respect "深色模式时覆盖课表主题"
+  const allowCustomBgInCurrentTheme = !(isDark && app.overrideThemeInDark);
   const hasCustomBg =
-    app.backgroundType === 'solid' ||
-    app.backgroundType === 'gradient' ||
-    (app.backgroundType === 'image' && Boolean(wallpaperDataUrl));
+    allowCustomBgInCurrentTheme &&
+    (app.backgroundType === 'solid' ||
+      app.backgroundType === 'gradient' ||
+      (app.backgroundType === 'image' && Boolean(wallpaperDataUrl)));
+
+  const uiTextColor =
+    app.uiTextColorMode === 'white'
+      ? '#FFFFFF'
+      : app.uiTextColorMode === 'dark'
+        ? '#181A20'
+        : undefined;
 
   const bgOverlayStyle: React.CSSProperties = useMemo(() => {
     if (!hasCustomBg) return {};
@@ -139,6 +161,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
     swipeStartX.current = null;
     swipeStartY.current = null;
     if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (state.globalSettings.hapticFeedback) navigator.vibrate?.(8);
       if (dx < 0) setDisplayWeek(displayWeek + 1);
       else setDisplayWeek(displayWeek - 1);
     }
@@ -146,9 +169,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
 
   return (
     <div
-      className="relative flex-1 flex flex-col min-h-0 overflow-hidden select-none"
+      className="relative z-0 flex-1 flex flex-col min-h-0 overflow-hidden select-none"
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
+      style={uiTextColor ? { color: uiTextColor } : undefined}
     >
       {/* Background Layer */}
       {hasCustomBg && (
@@ -189,10 +213,13 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
         >
           {/* Month Cell */}
           <div className="w-[46px] sm:w-[56px] shrink-0 flex flex-col items-center justify-center py-2">
-            <span className="text-xs sm:text-sm font-bold tabular-nums leading-none">
+            <span
+              className="font-bold tabular-nums leading-none"
+              style={{ fontSize: `${app.headerTextSize + 1}px` }}
+            >
               {displayMonth}
             </span>
-            <span className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-[10px] mt-0.5" style={{ color: uiTextColor || 'var(--text-muted)' }}>
               月
             </span>
           </div>
@@ -205,6 +232,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
             {dayInfos.map((info) => {
               const isHoliday = info.override?.mode === 'holiday';
               const isMakeup = info.override?.mode === 'makeup';
+              const showLegalBadge = info.isLegalHoliday && !isHoliday && !isMakeup;
               return (
                 <div
                   key={info.dateStr}
@@ -217,31 +245,45 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
                     }}
                   >
                     <span
-                      className="text-xs font-bold leading-tight whitespace-nowrap"
-                      style={{ color: info.isToday ? 'var(--accent)' : 'var(--text-primary)' }}
+                      className="font-bold leading-tight whitespace-nowrap"
+                      style={{
+                        fontSize: `${app.headerTextSize}px`,
+                        color: info.isToday ? 'var(--accent)' : uiTextColor || 'var(--text-primary)',
+                      }}
                     >
                       周{WEEKDAY_NAMES_SHORT[info.dayOfWeek - 1]}
                     </span>
                     {app.showDate && (
                       <span
-                        className="text-[10px] sm:text-[11px] tabular-nums leading-tight mt-0.5 whitespace-nowrap"
-                        style={{ color: info.isToday ? 'var(--accent)' : 'var(--text-muted)' }}
+                        className="tabular-nums leading-tight mt-0.5 whitespace-nowrap"
+                        style={{
+                          fontSize: `${Math.max(10, app.headerTextSize - 1.5)}px`,
+                          color: info.isToday ? 'var(--accent)' : uiTextColor || 'var(--text-muted)',
+                        }}
                       >
                         {info.dayOfMonth === 1 ? `${info.month}/1` : `${info.month}/${info.dayOfMonth}`}
                       </span>
                     )}
                   </div>
-                  {(isHoliday || isMakeup) && (
+                  {(isHoliday || isMakeup || showLegalBadge) && (
                     <span
                       className="mt-0.5 sm:mt-0 sm:absolute sm:top-1 sm:right-1 px-1 py-px rounded text-[8.5px] sm:text-[9px] font-bold leading-tight text-white shadow-sm whitespace-nowrap"
-                      style={{ backgroundColor: isHoliday ? '#10B981' : '#F59E0B' }}
-                      title={info.override?.label}
+                      style={{
+                        backgroundColor: isHoliday
+                          ? '#10B981'
+                          : isMakeup
+                            ? '#F59E0B'
+                            : '#64748B',
+                      }}
+                      title={info.override?.label || info.legalHolidayName}
                     >
                       {isHoliday
                         ? '休'
-                        : info.override?.sourceDay
-                          ? `补${WEEKDAY_NAMES_SHORT[info.override.sourceDay - 1]}`
-                          : '补'}
+                        : isMakeup
+                          ? info.override?.sourceDay
+                            ? `补${WEEKDAY_NAMES_SHORT[info.override.sourceDay - 1]}`
+                            : '补'
+                          : '节'}
                     </span>
                   )}
                 </div>
@@ -251,7 +293,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
         </div>
 
         {/* Main Grid Body */}
-        <div className="relative flex pb-10" style={{ minHeight: `${totalHeight}px` }}>
+        <div
+          className={`relative flex ${app.bottomBlankSpace ? 'pb-28' : 'pb-6'}`}
+          style={{ minHeight: `${totalHeight}px` }}
+        >
           {/* Left Time Axis (clickable to open TimeTable editor) */}
           <button
             type="button"
@@ -285,7 +330,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
                   {app.showTime && tn && (
                     <div
                       className="flex flex-col leading-[1.15] mt-1 text-[9px] sm:text-[10px] tabular-nums"
-                      style={{ color: 'var(--text-muted)' }}
+                      style={{ color: uiTextColor || 'var(--text-muted)' }}
                     >
                       <span>{tn.startTime}</span>
                       <span className="opacity-75">{tn.endTime}</span>
@@ -343,12 +388,20 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
                   </button>
                 ))}
 
-                {/* Holiday Banner inside empty holiday column */}
+                {/* Holiday / Adjusted Banner */}
                 {info.override?.mode === 'holiday' && (
                   <div className="pointer-events-none absolute inset-x-1 top-6 flex flex-col items-center">
                     <div className="px-2 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-[11px] font-semibold text-center leading-tight">
                       <div>放假停课</div>
                       <div className="text-[10px] opacity-85 mt-0.5">{info.override.label}</div>
+                    </div>
+                  </div>
+                )}
+
+                {!info.override && info.adjustedLabel && info.slots.length === 0 && (
+                  <div className="pointer-events-none absolute inset-x-1 top-6 flex flex-col items-center">
+                    <div className="px-2 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-600 dark:text-sky-300 text-[10px] font-semibold text-center leading-tight">
+                      {info.adjustedLabel}
                     </div>
                   </div>
                 )}
@@ -374,43 +427,69 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
                   const topPx = (topSlot.courseTime.startNode - 1) * rowHeight + 2.5;
                   const heightPx = Math.max(1, topSlot.courseTime.step) * rowHeight - 5;
                   const isOther = !topSlot.isCurrentWeek;
+                  const isHolidayDimmed = Boolean(topSlot.isLegalHoliday) && !isOther;
                   const activeCount = cluster.items.filter((i) => i.isCurrentWeek).length;
+                  // Hide redundant "+1" badge when the only other item is the same course split across disjoint weeks
+                  const distinctOtherCourseCount = cluster.items.filter(
+                    (i) => i !== topSlot && (i.isCurrentWeek || i.course.id !== topSlot.course.id),
+                  ).length;
+
+                  const effectiveAlpha = isOther
+                    ? app.otherWeekAlpha
+                    : isHolidayDimmed
+                      ? Math.max(0.2, app.itemAlpha * (1 - app.holidayDimLevel * 0.55))
+                      : app.itemAlpha;
 
                   const bg = isOther
                     ? isDark
-                      ? 'rgba(148, 163, 184, 0.2)'
-                      : 'rgba(148, 163, 184, 0.26)'
-                    : hexToRgba(topSlot.course.color, app.itemAlpha);
+                      ? `rgba(148, 163, 184, ${effectiveAlpha * 0.55})`
+                      : `rgba(148, 163, 184, ${effectiveAlpha * 0.65})`
+                    : isHolidayDimmed
+                      ? `rgba(148, 163, 184, ${Math.min(0.65, 1 - app.holidayDimLevel * 0.45)})`
+                      : app.tintTextWithCardColor
+                        ? hexToRgba(topSlot.course.color, Math.min(0.28, app.itemAlpha * 0.24))
+                        : hexToRgba(topSlot.course.color, effectiveAlpha);
 
-                  const txtColor = isOther
+                  const txtColor = isOther || isHolidayDimmed
                     ? isDark
                       ? 'rgba(241, 243, 247, 0.72)'
-                      : 'rgba(24, 26, 32, 0.56)'
-                    : getReadableTextColor(topSlot.course.color, app.textColorMode);
+                      : 'rgba(24, 26, 32, 0.58)'
+                    : app.tintTextWithCardColor
+                      ? topSlot.course.color
+                      : getReadableTextColor(topSlot.course.color, app.textColorMode);
+
+                  const resolvedBorderColor = app.borderUseCardColor
+                    ? topSlot.course.color
+                    : app.borderColor || 'rgba(255,255,255,0.65)';
 
                   const borderCss =
                     app.borderStyle === 'none'
                       ? isOther
                         ? '1px dashed rgba(148, 163, 184, 0.5)'
-                        : '1px solid rgba(255,255,255,0.2)'
+                        : app.tintTextWithCardColor
+                          ? `1px solid ${hexToRgba(topSlot.course.color, 0.35)}`
+                          : '1px solid rgba(255,255,255,0.18)'
                       : app.borderStyle === 'dashed'
-                        ? '1.5px dashed rgba(255,255,255,0.72)'
-                        : '1.5px solid rgba(255,255,255,0.65)';
+                        ? `1.5px dashed ${resolvedBorderColor}`
+                        : `1.5px solid ${resolvedBorderColor}`;
 
                   return (
                     <button
                       key={`${info.dateStr}-${cluster.startNode}-${topSlot.courseTime.id}`}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (state.globalSettings.hapticFeedback) navigator.vibrate?.(8);
                         onOpenModal({
                           type: 'courseDetail',
                           slots: cluster.items,
                           day: info.dayOfWeek,
                           week: displayWeek,
                           dateStr: info.dateStr,
-                        })
-                      }
-                      className="course-card absolute inset-x-[2.5px] sm:inset-x-[3.5px] z-10 text-left overflow-hidden flex flex-col cursor-pointer focus:outline-none focus:ring-2 focus:ring-white/70"
+                        });
+                      }}
+                      className={`course-card absolute inset-x-[2.5px] sm:inset-x-[3.5px] z-10 overflow-hidden flex flex-col cursor-pointer focus:outline-none focus:ring-2 focus:ring-white/70 ${
+                        app.textAlignCenter ? 'text-center items-center' : 'text-left items-stretch'
+                      }`}
                       style={{
                         top: `${topPx}px`,
                         height: `${heightPx}px`,
@@ -419,26 +498,31 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
                         color: txtColor,
                         border: borderCss,
                         padding: '5px 6px',
-                        boxShadow: isOther ? 'none' : '0 2px 8px rgba(15, 23, 42, 0.08)',
+                        filter: isHolidayDimmed ? 'grayscale(0.65)' : undefined,
+                        boxShadow:
+                          isOther || isHolidayDimmed ? 'none' : '0 2px 8px rgba(15, 23, 42, 0.08)',
                         backdropFilter: app.itemAlpha < 0.92 ? 'blur(6px)' : undefined,
                       }}
                     >
-                      {/* Stacked shadow hint when overlapping */}
-                      {cluster.items.length > 1 && (
+                      {distinctOtherCourseCount > 0 && (
                         <div
                           className="absolute top-0 right-0 w-3 h-3 rounded-bl-lg opacity-35"
                           style={{ backgroundColor: '#000' }}
                         />
                       )}
 
-                      <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+                      <div
+                        className={`flex-1 min-h-0 overflow-hidden flex flex-col w-full ${
+                          app.textVerticalCenter ? 'justify-center' : 'justify-start'
+                        } ${app.textAlignCenter ? 'items-center' : 'items-start'}`}
+                      >
                         {isOther && (
-                          <span className="inline-block self-start text-[8.5px] sm:text-[9px] font-bold px-1 py-px mb-0.5 rounded bg-black/10 dark:bg-white/15 whitespace-nowrap leading-tight">
+                          <span className="inline-block text-[8.5px] sm:text-[9px] font-bold px-1 py-px mb-0.5 rounded bg-black/10 dark:bg-white/15 whitespace-nowrap leading-tight">
                             非本周
                           </span>
                         )}
                         <div
-                          className="font-semibold leading-[1.24] break-words line-clamp-3"
+                          className="font-semibold leading-[1.24] break-words line-clamp-3 w-full"
                           style={{ fontSize: `${app.itemTextSize}px` }}
                         >
                           {topSlot.isMakeup && (
@@ -446,12 +530,31 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
                               补
                             </span>
                           )}
+                          {topSlot.isAdjusted && (
+                            <span className="inline-block text-[8.5px] sm:text-[9px] font-bold px-1 py-px mr-0.5 rounded bg-sky-500/85 text-white align-middle whitespace-nowrap">
+                              调
+                            </span>
+                          )}
+                          {isHolidayDimmed && (
+                            <span className="inline-block text-[8.5px] sm:text-[9px] font-bold px-1 py-px mr-0.5 rounded bg-zinc-500/70 text-white align-middle whitespace-nowrap">
+                              休
+                            </span>
+                          )}
                           {topSlot.course.courseName}
                         </div>
 
-                        {topSlot.courseTime.room && (
+                        {app.showCourseTime && (
                           <div
-                            className="mt-0.5 opacity-90 leading-[1.18] break-words line-clamp-2"
+                            className="mt-0.5 opacity-80 tabular-nums leading-[1.15] truncate w-full"
+                            style={{ fontSize: `${Math.max(9.5, app.itemTextSize - 2)}px` }}
+                          >
+                            {topSlot.startTimeText}-{topSlot.endTimeText}
+                          </div>
+                        )}
+
+                        {app.showRoom && topSlot.courseTime.room && (
+                          <div
+                            className="mt-0.5 opacity-90 leading-[1.18] break-words line-clamp-2 w-full"
                             style={{ fontSize: `${Math.max(10, app.itemTextSize - 1.5)}px` }}
                           >
                             {app.showRoomPrefix ? `@${topSlot.courseTime.room}` : topSlot.courseTime.room}
@@ -460,10 +563,19 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
 
                         {app.showTeacher && topSlot.courseTime.teacher && heightPx >= (cluster.hasConflict ? 104 : 78) && (
                           <div
-                            className="mt-0.5 opacity-80 truncate"
+                            className="mt-0.5 opacity-80 truncate w-full"
                             style={{ fontSize: `${Math.max(10, app.itemTextSize - 2)}px` }}
                           >
                             {topSlot.courseTime.teacher}
+                          </div>
+                        )}
+
+                        {app.showNote && topSlot.course.note && heightPx >= 96 && (
+                          <div
+                            className="mt-0.5 opacity-75 line-clamp-2 leading-tight w-full"
+                            style={{ fontSize: `${Math.max(9.5, app.itemTextSize - 2.5)}px` }}
+                          >
+                            {topSlot.course.note}
                           </div>
                         )}
                       </div>
@@ -476,10 +588,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
                         </div>
                       )}
 
-                      {!cluster.hasConflict && cluster.items.length > 1 && (
+                      {!cluster.hasConflict && distinctOtherCourseCount > 0 && (
                         <div className="shrink-0 mt-1 flex items-center gap-0.5 text-[8.5px] sm:text-[9px] font-semibold px-1.5 py-0.5 rounded-md bg-black/22 text-white self-end whitespace-nowrap leading-none">
                           <Layers className="w-2.5 h-2.5 shrink-0" />
-                          <span>+{cluster.items.length - 1}</span>
+                          <span>+{distinctOtherCourseCount}</span>
                         </div>
                       )}
                     </button>
@@ -487,6 +599,61 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
                 })}
               </div>
             ))}
+
+            {/* Empty Schedule Guide (no default fake courses!) */}
+            {isScheduleEmpty && app.showEmptyView && (
+              <div className="pointer-events-none absolute inset-x-0 top-12 sm:top-20 z-10 flex justify-center px-4">
+                <div
+                  className="pointer-events-auto w-full max-w-sm rounded-3xl p-6 text-center shadow-xl backdrop-blur-xl animate-modal-pop"
+                  style={{
+                    backgroundColor: isDark ? 'rgba(30, 34, 43, 0.92)' : 'rgba(255, 255, 255, 0.94)',
+                    border: '1px solid var(--border-color)',
+                  }}
+                >
+                  <div
+                    className="w-12 h-12 rounded-2xl mx-auto mb-3 flex items-center justify-center"
+                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    <Sparkles className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-bold">当前课表还是空的</h3>
+                  <p className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                    无默认演示数据，干净纯净。你可以导入教务课表、WakeUp 备份文件、分享口令，或直接点击任意空白格子添加课程。
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 mt-4">
+                    <button
+                      type="button"
+                      onClick={() => onOpenModal({ type: 'import', initialTab: 'edu' })}
+                      className="flex items-center justify-center gap-1.5 w-full py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer hover:opacity-90"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      从学校教务 / 文本导入
+                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenModal({ type: 'import', initialTab: 'file' })}
+                        className="flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                        style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }}
+                      >
+                        <FileUp className="w-3.5 h-3.5" />
+                        导入备份/口令
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenModal({ type: 'courseEditor' })}
+                        className="flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                        style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        手动添加课程
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
