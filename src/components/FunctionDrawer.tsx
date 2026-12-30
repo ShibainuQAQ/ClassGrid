@@ -10,22 +10,30 @@ import {
   Monitor,
   Palette,
   Plus,
+  RefreshCw,
   Settings2,
   Smartphone,
   Timer,
   X,
 } from 'lucide-react';
 import { useScheduleStore } from '../store/useScheduleStore';
-import { ActiveModal } from '../types/schedule';
+import { ActiveModal, UpdateCheckResult } from '../types/schedule';
 import { detectAllScheduleConflicts } from '../utils/dateUtils';
+import { getWebAppVersion } from '../utils/updater';
 
 interface FunctionDrawerProps {
   open: boolean;
   onClose: () => void;
   onOpenModal: (modal: ActiveModal) => void;
+  latestUpdate?: UpdateCheckResult | null;
 }
 
-export const FunctionDrawer: React.FC<FunctionDrawerProps> = ({ open, onClose, onOpenModal }) => {
+export const FunctionDrawer: React.FC<FunctionDrawerProps> = ({
+  open,
+  onClose,
+  onOpenModal,
+  latestUpdate,
+}) => {
   const {
     state,
     activeSchedule,
@@ -289,6 +297,46 @@ export const FunctionDrawer: React.FC<FunctionDrawerProps> = ({ open, onClose, o
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Check for Updates Card */}
+          <div>
+            <button
+              type="button"
+              onClick={() =>
+                openAndClose({
+                  type: 'update',
+                  initialResult: latestUpdate ?? undefined,
+                })
+              }
+              className="w-full flex items-center justify-between px-4 py-3 rounded-2xl cursor-pointer transition-colors hover:opacity-90"
+              style={{
+                backgroundColor: latestUpdate?.hasUpdate ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                border: latestUpdate?.hasUpdate ? '1px solid var(--accent)' : '1px solid transparent',
+              }}
+            >
+              <div className="flex items-center gap-2.5 text-sm font-semibold">
+                <RefreshCw className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+                <div className="text-left">
+                  <div>检查更新</div>
+                  <div className="text-[11px] font-normal tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                    当前版本 v{latestUpdate?.currentVersion || getWebAppVersion()}
+                  </div>
+                </div>
+              </div>
+              {latestUpdate?.hasUpdate ? (
+                <span
+                  className="text-[11px] font-bold px-2 py-0.5 rounded-full text-white flex items-center gap-1"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                >
+                  新版本 v{latestUpdate.latestVersion}
+                </span>
+              ) : (
+                <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                  点击检查
+                </span>
+              )}
+            </button>
           </div>
 
           {/* Desktop Mobile Frame Toggle */}

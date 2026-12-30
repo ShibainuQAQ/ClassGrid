@@ -16,20 +16,45 @@ import { HolidayOverrideModal } from './components/HolidayOverrideModal';
 import { CountdownModal } from './components/CountdownModal';
 import { StandaloneTodayWidget, WidgetStudioModal } from './components/WidgetStudioModal';
 import { playChimeSound, ReminderSettingsModal } from './components/ReminderSettingsModal';
+import { UpdateModal } from './components/UpdateModal';
 import { ToastContainer } from './components/ToastContainer';
-import { ActiveModal } from './types/schedule';
+import { ActiveModal, UpdateCheckResult } from './types/schedule';
 import { getIsoWeekday, getTodayStr, resolveDaySchedule, timeToMinutes } from './utils/dateUtils';
+import { checkForAppUpdate, getSkippedVersion } from './utils/updater';
 
 const AppShell: React.FC = () => {
   const { state, activeSchedule, activeTimeTable, currentSemesterWeek, toast } = useScheduleStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modal, setModal] = useState<ActiveModal>(null);
+  const [latestUpdate, setLatestUpdate] = useState<UpdateCheckResult | null>(null);
   const notifiedKeysRef = useRef<Set<string>>(new Set());
 
   // Check if running in standalone floating widget mode
   const isStandaloneWidget =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('widget') === 'today';
+
+  // Automatic silent version check on app launch
+  useEffect(() => {
+    if (isStandaloneWidget) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await checkForAppUpdate();
+        if (cancelled) return;
+        setLatestUpdate(result);
+        if (result.hasUpdate && result.latestVersion !== getSkippedVersion()) {
+          setModal((prev) => (prev ? prev : { type: 'update', initialResult: result }));
+        }
+      } catch {
+        // Silent failure on launch check (offline or GitHub API rate limit)
+      }
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isStandaloneWidget]);
 
   // Background reminder loop
   useEffect(() => {
@@ -111,6 +136,7 @@ const AppShell: React.FC = () => {
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
           onOpenModal={setModal}
+          latestUpdate={latestUpdate}
         />
 
         {modal?.type === 'courseDetail' && (
@@ -154,6 +180,13 @@ const AppShell: React.FC = () => {
         {modal?.type === 'countdown' && <CountdownModal onClose={() => setModal(null)} />}
         {modal?.type === 'widget' && <WidgetStudioModal onClose={() => setModal(null)} />}
         {modal?.type === 'reminders' && <ReminderSettingsModal onClose={() => setModal(null)} />}
+        {modal?.type === 'update' && (
+          <UpdateModal
+            initialResult={modal.initialResult}
+            onResultChange={setLatestUpdate}
+            onClose={() => setModal(null)}
+          />
+        )}
       </div>
 
       <ToastContainer />

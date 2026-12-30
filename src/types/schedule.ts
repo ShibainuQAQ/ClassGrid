@@ -166,6 +166,24 @@ export interface ImportedSchedulePayload {
   warnings?: string[];
 }
 
+export interface UpdateApkAsset {
+  name: string;
+  downloadUrl: string;
+  size: number;
+}
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  tagName: string;
+  releaseName: string;
+  releaseNotes: string;
+  publishedAt: string;
+  htmlUrl: string;
+  apkAsset?: UpdateApkAsset;
+  hasUpdate: boolean;
+}
+
 export type ActiveModal =
   | null
   | { type: 'courseDetail'; slots: ResolvedCourseSlot[]; day: number; week: number; dateStr: string }
@@ -179,4 +197,5 @@ export type ActiveModal =
   | { type: 'holiday' }
   | { type: 'countdown' }
   | { type: 'widget' }
-  | { type: 'reminders' };
+  | { type: 'reminders' }
+  | { type: 'update'; initialResult?: UpdateCheckResult };

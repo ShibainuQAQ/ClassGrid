@@ -66,7 +66,8 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             OUT_NAME="ClassGrid-${GITHUB_REF_NAME}.apk"
           else
-            OUT_NAME="ClassGrid-v1.0.0.apk"
+            PKG_VER="$(node -p "require('./package.json').version")"
+            OUT_NAME="ClassGrid-v${PKG_VER}.apk"
           fi
           cp "$APK_SRC" "$OUT_NAME"
           echo "APK_NAME=$OUT_NAME" >> "$GITHUB_ENV"
