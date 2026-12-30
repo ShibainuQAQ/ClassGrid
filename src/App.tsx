@@ -24,11 +24,26 @@ import { getIsoWeekday, getTodayStr, resolveDaySchedule, timeToMinutes } from '.
 import { checkForAppUpdate, getSkippedVersion } from './utils/updater';
 
 const AppShell: React.FC = () => {
-  const { state, activeSchedule, activeTimeTable, currentSemesterWeek, toast } = useScheduleStore();
+  const { state, activeSchedule, activeTimeTable, currentSemesterWeek, isDark, wallpaperDataUrl, toast } =
+    useScheduleStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modal, setModal] = useState<ActiveModal>(null);
   const [latestUpdate, setLatestUpdate] = useState<UpdateCheckResult | null>(null);
   const notifiedKeysRef = useRef<Set<string>>(new Set());
+
+  const app = activeSchedule.appearance;
+  const allowCustomBgInCurrentTheme = !(isDark && app.overrideThemeInDark);
+  const hasCustomBg =
+    allowCustomBgInCurrentTheme &&
+    (app.backgroundType === 'solid' ||
+      app.backgroundType === 'gradient' ||
+      (app.backgroundType === 'image' && Boolean(wallpaperDataUrl)));
+  const bgObjectPos =
+    app.backgroundPosition === 'top'
+      ? 'object-top'
+      : app.backgroundPosition === 'bottom'
+        ? 'object-bottom'
+        : 'object-center';
 
   // Check if running in standalone floating widget mode
   const isStandaloneWidget =
@@ -170,10 +185,47 @@ const AppShell: React.FC = () => {
         }`}
         style={{ backgroundColor: 'var(--bg-page)' }}
       >
-        <TopBar onOpenDrawer={() => setDrawerOpen(true)} onOpenModal={setModal} />
+        {/* Full-screen WakeUp Custom Background Layer (clips neatly inside mobile bezel) */}
+        {hasCustomBg && (
+          <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+            {app.backgroundType === 'solid' && (
+              <div className="absolute inset-0" style={{ backgroundColor: app.backgroundColor }} />
+            )}
+            {app.backgroundType === 'gradient' && (
+              <div className="absolute inset-0" style={{ backgroundImage: app.backgroundGradient }} />
+            )}
+            {app.backgroundType === 'image' && wallpaperDataUrl && (
+              <img
+                src={wallpaperDataUrl}
+                alt=""
+                className={`absolute inset-0 w-full h-full object-cover scale-105 ${bgObjectPos}`}
+                style={{
+                  filter: app.backgroundBlur > 0 ? `blur(${app.backgroundBlur}px)` : undefined,
+                }}
+              />
+            )}
+            {app.backgroundDim !== 0 && (
+              <div
+                className="absolute inset-0"
+                style={{
+                  backgroundColor:
+                    app.backgroundDim > 0
+                      ? `rgba(0,0,0,${Math.min(0.75, app.backgroundDim)})`
+                      : `rgba(255,255,255,${Math.min(0.75, Math.abs(app.backgroundDim))})`,
+                }}
+              />
+            )}
+          </div>
+        )}
+
+        <TopBar
+          hasCustomBg={hasCustomBg}
+          onOpenDrawer={() => setDrawerOpen(true)}
+          onOpenModal={setModal}
+        />
 
         {state.activeView === 'week' ? (
-          <TimetableGrid onOpenModal={setModal} />
+          <TimetableGrid hasCustomBg={hasCustomBg} onOpenModal={setModal} />
         ) : (
           <TodayView onOpenModal={setModal} />
         )}
@@ -215,7 +267,12 @@ const AppShell: React.FC = () => {
           <ScheduleManagerModal onClose={() => setModal(null)} />
         )}
         {modal?.type === 'timeTable' && <TimeTableModal onClose={() => setModal(null)} />}
-        {modal?.type === 'appearance' && <AppearanceModal onClose={() => setModal(null)} />}
+        {modal?.type === 'appearance' && (
+          <AppearanceModal
+            initialSection={modal.initialSection}
+            onClose={() => setModal(null)}
+          />
+        )}
         {modal?.type === 'import' && (
           <ImportModal initialTab={modal.initialTab} onClose={() => setModal(null)} />
         )}

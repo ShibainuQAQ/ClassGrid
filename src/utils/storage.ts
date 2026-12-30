@@ -91,26 +91,45 @@ function openAssetsDb(): Promise<IDBDatabase> {
   });
 }
 
+const WP_FALLBACK_PREFIX = 'wakeup_wp_fallback_';
+
 export async function saveWallpaperImage(id: string, dataUrl: string): Promise<void> {
-  const db = await openAssetsDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).put(dataUrl, id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error('Failed to save wallpaper'));
-  });
+  try {
+    const db = await openAssetsDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).put(dataUrl, id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Failed to save wallpaper'));
+    });
+    // Remove any stale fallback entry
+    try {
+      localStorage.removeItem(WP_FALLBACK_PREFIX + id);
+    } catch {
+      // ignore
+    }
+  } catch {
+    // Fallback to localStorage if IndexedDB is restricted/unavailable
+    localStorage.setItem(WP_FALLBACK_PREFIX + id, dataUrl);
+  }
 }
 
 export async function getWallpaperImage(id: string): Promise<string | null> {
   if (!id) return null;
   try {
     const db = await openAssetsDb();
-    return new Promise((resolve, reject) => {
+    const result = await new Promise<string | null>((resolve, reject) => {
       const tx = db.transaction(DB_STORE, 'readonly');
       const req = tx.objectStore(DB_STORE).get(id);
       req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null);
       req.onerror = () => reject(req.error);
     });
+    if (result) return result;
+  } catch {
+    // fall through to localStorage fallback
+  }
+  try {
+    return localStorage.getItem(WP_FALLBACK_PREFIX + id);
   } catch {
     return null;
   }
@@ -118,6 +137,11 @@ export async function getWallpaperImage(id: string): Promise<string | null> {
 
 export async function deleteWallpaperImage(id: string): Promise<void> {
   if (!id) return;
+  try {
+    localStorage.removeItem(WP_FALLBACK_PREFIX + id);
+  } catch {
+    // ignore
+  }
   try {
     const db = await openAssetsDb();
     return new Promise((resolve) => {
@@ -132,34 +156,57 @@ export async function deleteWallpaperImage(id: string): Promise<void> {
 }
 
 /**
- * Compress an uploaded image File to max 1920px JPEG dataUrl so storage stays fast & light.
+ * Convert & optimize an uploaded image File into a dataUrl:
+ * - Animated GIFs (<= 4 MB) are kept intact to preserve animation.
+ * - JPG/PNG/WebP images are scaled to max 1920px cleanly, with raw dataUrl fallback.
  */
 export function compressImageFile(file: File, maxDim = 1920, quality = 0.86): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('读取图片失败'));
     reader.onload = () => {
+      const rawDataUrl = reader.result as string;
+      const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
+      if (isGif && file.size <= 4 * 1024 * 1024) {
+        resolve(rawDataUrl);
+        return;
+      }
+
       const img = new Image();
-      img.onerror = () => reject(new Error('图片格式不支持'));
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          const scale = Math.min(maxDim / width, maxDim / height);
-          width = Math.round(width * scale);
-          height = Math.round(height * scale);
+      img.onerror = () => {
+        // Fallback to raw dataUrl if browser accepts it
+        if (rawDataUrl.startsWith('data:image/')) {
+          resolve(rawDataUrl);
+        } else {
+          reject(new Error('图片格式不支持'));
         }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas 不可用'));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
       };
-      img.src = reader.result as string;
+      img.onload = () => {
+        try {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(rawDataUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const outMime = file.type === 'image/png' && file.size <= 1.5 * 1024 * 1024
+            ? 'image/png'
+            : 'image/jpeg';
+          resolve(canvas.toDataURL(outMime, quality));
+        } catch {
+          resolve(rawDataUrl);
+        }
+      };
+      img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
   });

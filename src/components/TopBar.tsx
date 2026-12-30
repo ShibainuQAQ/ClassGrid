@@ -22,11 +22,12 @@ import {
 import { ActiveModal } from '../types/schedule';
 
 interface TopBarProps {
+  hasCustomBg?: boolean;
   onOpenDrawer: () => void;
   onOpenModal: (modal: ActiveModal) => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer, onOpenModal }) => {
+export const TopBar: React.FC<TopBarProps> = ({ hasCustomBg = false, onOpenDrawer, onOpenModal }) => {
   const {
     state,
     activeSchedule,
@@ -90,7 +91,13 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenDrawer, onOpenModal }) => 
     <header
       className="sticky top-0 z-30 shrink-0 px-3 sm:px-5 safe-top pb-2.5 backdrop-blur-xl transition-colors"
       style={{
-        backgroundColor: isDark ? 'rgba(23, 26, 33, 0.86)' : 'rgba(255, 255, 255, 0.86)',
+        backgroundColor: hasCustomBg
+          ? isDark
+            ? 'rgba(23, 26, 33, 0.52)'
+            : 'rgba(255, 255, 255, 0.58)'
+          : isDark
+            ? 'rgba(23, 26, 33, 0.86)'
+            : 'rgba(255, 255, 255, 0.86)',
         borderBottom: '1px solid var(--border-color)',
       }}
     >

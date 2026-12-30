@@ -11,10 +11,14 @@ import { getReadableTextColor, hexToRgba } from '../utils/colorUtils';
 import { ActiveModal } from '../types/schedule';
 
 interface TimetableGridProps {
+  hasCustomBg?: boolean;
   onOpenModal: (modal: ActiveModal) => void;
 }
 
-export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => {
+export const TimetableGrid: React.FC<TimetableGridProps> = ({
+  hasCustomBg: hasCustomBgProp,
+  onOpenModal,
+}) => {
   const {
     state,
     activeSchedule,
@@ -125,10 +129,11 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
   // Respect "深色模式时覆盖课表主题"
   const allowCustomBgInCurrentTheme = !(isDark && app.overrideThemeInDark);
   const hasCustomBg =
-    allowCustomBgInCurrentTheme &&
-    (app.backgroundType === 'solid' ||
-      app.backgroundType === 'gradient' ||
-      (app.backgroundType === 'image' && Boolean(wallpaperDataUrl)));
+    hasCustomBgProp ??
+    (allowCustomBgInCurrentTheme &&
+      (app.backgroundType === 'solid' ||
+        app.backgroundType === 'gradient' ||
+        (app.backgroundType === 'image' && Boolean(wallpaperDataUrl))));
 
   const uiTextColor =
     app.uiTextColorMode === 'white'
@@ -136,17 +141,6 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
       : app.uiTextColorMode === 'dark'
         ? '#181A20'
         : undefined;
-
-  const bgOverlayStyle: React.CSSProperties = useMemo(() => {
-    if (!hasCustomBg) return {};
-    if (app.backgroundDim > 0) {
-      return { backgroundColor: `rgba(0,0,0,${Math.min(0.75, app.backgroundDim)})` };
-    }
-    if (app.backgroundDim < 0) {
-      return { backgroundColor: `rgba(255,255,255,${Math.min(0.75, Math.abs(app.backgroundDim))})` };
-    }
-    return {};
-  }, [hasCustomBg, app.backgroundDim]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse') return;
@@ -174,28 +168,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
       onPointerUp={handlePointerUp}
       style={uiTextColor ? { color: uiTextColor } : undefined}
     >
-      {/* Background Layer */}
-      {hasCustomBg && (
-        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          {app.backgroundType === 'solid' && (
-            <div className="absolute inset-0" style={{ backgroundColor: app.backgroundColor }} />
-          )}
-          {app.backgroundType === 'gradient' && (
-            <div className="absolute inset-0" style={{ backgroundImage: app.backgroundGradient }} />
-          )}
-          {app.backgroundType === 'image' && wallpaperDataUrl && (
-            <img
-              src={wallpaperDataUrl}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover scale-105"
-              style={{ filter: app.backgroundBlur > 0 ? `blur(${app.backgroundBlur}px)` : undefined }}
-            />
-          )}
-          {app.backgroundDim !== 0 && <div className="absolute inset-0" style={bgOverlayStyle} />}
-        </div>
-      )}
-
-      {/* Scrollable timetable container */}
+      {/* Scrollable timetable container (background is rendered full-screen by AppShell) */}
       <div className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden">
         {/* Sticky Weekday Header */}
         <div
@@ -628,7 +601,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({ onOpenModal }) => 
                       style={{ backgroundColor: 'var(--accent)' }}
                     >
                       <Download className="w-3.5 h-3.5" />
-                      从学校教务 / 文本导入
+                      从西南交大教务网导入
                     </button>
                     <div className="grid grid-cols-2 gap-2">
                       <button

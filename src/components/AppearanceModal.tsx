@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookmarkCheck, ImagePlus, Monitor, Moon, RotateCcw, Sun, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
 import { useScheduleStore } from '../store/useScheduleStore';
@@ -7,36 +7,69 @@ import { compressImageFile, saveWallpaperImage } from '../utils/storage';
 import { AppearanceConfig } from '../types/schedule';
 
 interface AppearanceModalProps {
+  initialSection?: 'background';
   onClose: () => void;
 }
 
-export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => {
-  const { activeSchedule, dispatch, refreshWallpaper, clearWallpaper, toast } = useScheduleStore();
+export const AppearanceModal: React.FC<AppearanceModalProps> = ({ initialSection, onClose }) => {
+  const { activeSchedule, isDark, wallpaperDataUrl, dispatch, refreshWallpaper, clearWallpaper, toast } =
+    useScheduleStore();
   const app = activeSchedule.appearance;
   const fileRef = useRef<HTMLInputElement>(null);
+  const bgSectionRef = useRef<HTMLElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [showImagePanel, setShowImagePanel] = useState(
+    () => app.backgroundType === 'image' || initialSection === 'background',
+  );
+
+  useEffect(() => {
+    if (initialSection === 'background' && bgSectionRef.current) {
+      bgSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [initialSection]);
 
   const patch = (next: Partial<AppearanceConfig>) => {
     dispatch({ type: 'UPDATE_APPEARANCE', patch: next });
   };
 
-  const handleUploadWallpaper = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const applyImageFile = async (file: File) => {
+    if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name)) {
+      toast('请选择图片文件（支持 JPG / PNG / WebP / GIF）', 'error');
+      return;
+    }
     setUploading(true);
     try {
       const dataUrl = await compressImageFile(file);
       const imageId = `wp-${activeSchedule.id}-${Date.now()}`;
       await saveWallpaperImage(imageId, dataUrl);
-      patch({ backgroundType: 'image', backgroundImageId: imageId });
+      patch({
+        backgroundType: 'image',
+        backgroundImageId: imageId,
+        // Ensure the newly selected wallpaper is immediately visible even in dark mode
+        overrideThemeInDark: false,
+      });
+      setShowImagePanel(true);
       await refreshWallpaper(imageId);
-      toast('已上传并应用自定义壁纸');
+      toast('已导入并应用自定义背景图片');
     } catch (err) {
-      toast(err instanceof Error ? err.message : '壁纸上传失败', 'error');
+      toast(err instanceof Error ? err.message : '背景图片导入失败', 'error');
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
     }
+  };
+
+  const handleUploadWallpaper = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) await applyImageFile(file);
+  };
+
+  const handleDropWallpaper = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) await applyImageFile(file);
   };
 
   const ToggleRow: React.FC<{
@@ -173,10 +206,26 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => 
         </section>
 
         {/* Background */}
-        <section className="space-y-3 rounded-2xl p-4" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-          <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-            课表背景
-          </h3>
+        <section
+          ref={bgSectionRef}
+          className="space-y-3 rounded-2xl p-4"
+          style={{ backgroundColor: 'var(--bg-subtle)' }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              课表自定义背景
+            </h3>
+            {isDark && app.overrideThemeInDark && app.backgroundType !== 'none' && (
+              <button
+                type="button"
+                onClick={() => patch({ overrideThemeInDark: false })}
+                className="text-[11px] font-semibold px-2 py-0.5 rounded-lg cursor-pointer"
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+              >
+                深色模式下已隐藏 · 立即显示
+              </button>
+            )}
+          </div>
 
           <div className="grid grid-cols-4 gap-2">
             {(
@@ -184,25 +233,38 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => 
                 ['none', '默认'],
                 ['solid', '纯色'],
                 ['gradient', '渐变'],
-                ['image', '壁纸'],
+                ['image', '自定义图片'],
               ] as const
-            ).map(([t, lbl]) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => patch({ backgroundType: t })}
-                className="py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all"
-                style={{
-                  backgroundColor: app.backgroundType === t ? 'var(--accent)' : 'var(--bg-surface)',
-                  color: app.backgroundType === t ? '#FFFFFF' : 'var(--text-primary)',
-                }}
-              >
-                {lbl}
-              </button>
-            ))}
+            ).map(([t, lbl]) => {
+              const isSelected = t === 'image' ? app.backgroundType === 'image' || showImagePanel : app.backgroundType === t && !showImagePanel;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    if (t === 'image') {
+                      setShowImagePanel(true);
+                      if (wallpaperDataUrl) {
+                        patch({ backgroundType: 'image', overrideThemeInDark: false });
+                      }
+                    } else {
+                      setShowImagePanel(false);
+                      patch({ backgroundType: t });
+                    }
+                  }}
+                  className="py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all"
+                  style={{
+                    backgroundColor: isSelected ? 'var(--accent)' : 'var(--bg-surface)',
+                    color: isSelected ? '#FFFFFF' : 'var(--text-primary)',
+                  }}
+                >
+                  {lbl}
+                </button>
+              );
+            })}
           </div>
 
-          {app.backgroundType === 'solid' && (
+          {!showImagePanel && app.backgroundType === 'solid' && (
             <div className="flex items-center gap-3 pt-1">
               <input
                 type="color"
@@ -214,7 +276,7 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => 
             </div>
           )}
 
-          {app.backgroundType === 'gradient' && (
+          {!showImagePanel && app.backgroundType === 'gradient' && (
             <div className="grid grid-cols-4 gap-2 pt-1">
               {BACKGROUND_GRADIENTS.map((g) => {
                 const selected = app.backgroundGradient === g.css;
@@ -242,41 +304,144 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ onClose }) => 
             </div>
           )}
 
-          {app.backgroundType === 'image' && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                onChange={handleUploadWallpaper}
-                className="hidden"
-              />
-              <button
-                type="button"
-                disabled={uploading}
-                onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer hover:opacity-90"
-                style={{ backgroundColor: 'var(--accent)' }}
-              >
-                <ImagePlus className="w-4 h-4" />
-                {uploading ? '处理中…' : '选择本地图片'}
-              </button>
-              {app.backgroundImageId && (
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            onChange={handleUploadWallpaper}
+            className="hidden"
+          />
+
+          {(app.backgroundType === 'image' || showImagePanel) && (
+            <div className="space-y-3 pt-1">
+              {wallpaperDataUrl ? (
+                <div
+                  className="relative h-40 rounded-2xl overflow-hidden shadow-inner border"
+                  style={{ borderColor: 'var(--border-color)' }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDropWallpaper}
+                >
+                  <img
+                    src={wallpaperDataUrl}
+                    alt="壁纸预览"
+                    className={`w-full h-full object-cover scale-105 ${
+                      app.backgroundPosition === 'top'
+                        ? 'object-top'
+                        : app.backgroundPosition === 'bottom'
+                          ? 'object-bottom'
+                          : 'object-center'
+                    }`}
+                    style={{
+                      filter: app.backgroundBlur > 0 ? `blur(${app.backgroundBlur}px)` : undefined,
+                    }}
+                  />
+                  {app.backgroundDim !== 0 && (
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        backgroundColor:
+                          app.backgroundDim > 0
+                            ? `rgba(0,0,0,${Math.min(0.75, app.backgroundDim)})`
+                            : `rgba(255,255,255,${Math.min(0.75, Math.abs(app.backgroundDim))})`,
+                      }}
+                    />
+                  )}
+                  <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/50 text-white text-[10px] font-medium backdrop-blur-sm">
+                    实时预览 · 可拖入新图片替换
+                  </span>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={async () => {
-                    await clearWallpaper();
-                    toast('已移除背景壁纸', 'info');
+                  disabled={uploading}
+                  onClick={() => fileRef.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
                   }}
-                  className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDropWallpaper}
+                  className="w-full py-8 px-4 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors"
+                  style={{
+                    borderColor: isDragging ? 'var(--accent)' : 'var(--border-strong)',
+                    backgroundColor: isDragging ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                  }}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  清除壁纸
+                  <ImagePlus className="w-8 h-8" style={{ color: 'var(--accent)' }} />
+                  <div className="text-sm font-bold">
+                    {uploading ? '正在处理图片…' : '点击或拖拽导入自己喜欢的图片'}
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    支持 JPG / PNG / WebP / 动态 GIF · 仅保存于本地设备，离线秒开
+                  </div>
                 </button>
               )}
-              <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                自动压缩存储于本地 IndexedDB，不占用云端
-              </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => fileRef.current?.click()}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer hover:opacity-90"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                >
+                  <ImagePlus className="w-4 h-4" />
+                  {uploading ? '处理中…' : wallpaperDataUrl ? '更换图片' : '从相册 / 文件选择'}
+                </button>
+                {app.backgroundImageId && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await clearWallpaper();
+                      toast('已移除背景图片', 'info');
+                    }}
+                    className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    清除图片
+                  </button>
+                )}
+              </div>
+
+              {wallpaperDataUrl && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold shrink-0" style={{ color: 'var(--text-secondary)' }}>
+                    图片对齐
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5 flex-1 max-w-xs">
+                    {(
+                      [
+                        ['top', '靠上'],
+                        ['center', '居中'],
+                        ['bottom', '靠下'],
+                      ] as const
+                    ).map(([pos, lbl]) => (
+                      <button
+                        key={pos}
+                        type="button"
+                        onClick={() => patch({ backgroundPosition: pos })}
+                        className="py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+                        style={{
+                          backgroundColor:
+                            (app.backgroundPosition ?? 'center') === pos
+                              ? 'var(--accent)'
+                              : 'var(--bg-surface)',
+                          color:
+                            (app.backgroundPosition ?? 'center') === pos
+                              ? '#FFFFFF'
+                              : 'var(--text-primary)',
+                        }}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CalendarOff,
   Clock,
+  Image as ImageIcon,
   LayoutGrid,
   Monitor,
   Palette,
@@ -82,9 +83,15 @@ export const FunctionDrawer: React.FC<FunctionDrawerProps> = ({
     },
     {
       label: '课表外观',
-      desc: '壁纸·配色·圆角',
+      desc: '配色·圆角·字号',
       icon: <Palette className="w-5 h-5" />,
       onClick: () => openAndClose({ type: 'appearance' }),
+    },
+    {
+      label: '自定义背景',
+      desc: '壁纸·模糊·蒙层',
+      icon: <ImageIcon className="w-5 h-5" />,
+      onClick: () => openAndClose({ type: 'appearance', initialSection: 'background' }),
     },
     {
       label: '上课时间',

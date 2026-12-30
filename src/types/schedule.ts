@@ -46,6 +46,7 @@ export interface AppearanceConfig {
   backgroundColor: string;
   backgroundGradient: string;
   backgroundImageId: string;
+  backgroundPosition?: 'center' | 'top' | 'bottom'; // 背景图片对齐
   backgroundBlur: number;        // 0..24 px
   backgroundDim: number;         // -0.6 (brighten) .. +0.75 (darken)
   itemHeight: number;            // 44..96 px per node
@@ -233,7 +234,7 @@ export type ActiveModal =
   | { type: 'courseList'; initialTab?: 'all' | 'conflicts' }
   | { type: 'scheduleManager' }
   | { type: 'timeTable' }
-  | { type: 'appearance' }
+  | { type: 'appearance'; initialSection?: 'background' }
   | { type: 'import'; initialTab?: 'edu' | 'token' | 'file' | 'excel' }
   | { type: 'export'; initialTab?: 'share' | 'file' | 'ics' | 'image' | 'backup' }
   | { type: 'holiday'; initialTab?: 'dateAdjust' | 'weekAdjust' | 'holidays' }

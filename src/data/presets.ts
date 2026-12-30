@@ -95,6 +95,7 @@ export const DEFAULT_APPEARANCE: AppearanceConfig = {
   backgroundColor: '#f8f9fb',
   backgroundGradient: BACKGROUND_GRADIENTS[0].css,
   backgroundImageId: '',
+  backgroundPosition: 'center',
   backgroundBlur: 0,
   backgroundDim: 0,
   itemHeight: 62,
@@ -125,7 +126,7 @@ export const DEFAULT_APPEARANCE: AppearanceConfig = {
   sundayFirst: false,
   bottomBlankSpace: true,
   showEmptyView: true,
-  overrideThemeInDark: true,
+  overrideThemeInDark: false,
   holidayDimLevel: 0.55,
 };
 
@@ -268,39 +269,16 @@ export const DEFAULT_TIMETABLES: TimeTable[] = [
 
 export interface SchoolPreset {
   name: string;
-  system: '正方' | '强智' | 'URP' | '树维' | '青果' | '自研';
+  system: string;
+  url: string;
   hint: string;
 }
 
 export const UNIVERSITY_PRESETS: SchoolPreset[] = [
-  { name: '清华大学', system: '自研', hint: '登录 info 门户 -> 课程表 -> 导出/复制网页源码' },
-  { name: '北京大学', system: '自研', hint: '登录选课系统 -> 我的课表 -> 复制课表区域文本或 HTML' },
-  { name: '浙江大学', system: '正方', hint: '现代教务系统 -> 信息查询 -> 个人课表 -> 右键查看框架源码粘贴' },
-  { name: '武汉大学', system: '自研', hint: '本科教务管理系统 -> 我的课表 -> 复制表格 HTML' },
-  { name: '华中科技大学', system: '自研', hint: '智慧教务 -> 课表查询 -> 支持 HTML 表格或 Excel 导出导入' },
-  { name: '四川大学', system: 'URP', hint: '综合教务 URP -> 本学期课表 -> 复制网页课表区域或源码' },
-  { name: '中国科学技术大学', system: '树维', hint: '教务系统 -> 我的课表 -> 粘贴 HTML 源码即可解析' },
-  { name: '北京邮电大学', system: '强智', hint: '强智教务 -> 学期理论课表 -> 右键检查复制 <table>' },
-  { name: '中山大学', system: '树维', hint: '本科教务系统 -> 课表查询 -> 导出 Excel 或粘贴源码' },
-  { name: '南京大学', system: '树维', hint: '教服平台 -> 我的课表 -> 粘贴课表 HTML' },
-  { name: '西安交通大学', system: '树维', hint: '教学管理信息系统 -> 我的课表 -> 粘贴课表 HTML' },
-  { name: '北京理工大学', system: '强智', hint: '教务系统 -> 个人课表 -> 复制课表表格源码' },
-  { name: '哈尔滨工业大学', system: '正方', hint: '教务管理系统 -> 学生课表查询 -> 粘贴 HTML' },
-  { name: '电子科技大学', system: '树维', hint: '教务系统 -> 我的课表 -> 复制 <table> HTML 或文本' },
-  { name: '中南大学', system: '强智', hint: '强智教务 -> 学期理论课表 -> 复制源码' },
-  { name: '厦门大学', system: '正方', hint: '教务系统 -> 个人课表查询 -> 粘贴 HTML' },
-  { name: '山东大学', system: '强智', hint: '本科生院系统 -> 我的课表 -> 粘贴源码' },
-  { name: '天津大学', system: '树维', hint: '教育教学信息管理系统 -> 粘贴课表 HTML' },
-  { name: '同济大学', system: '自研', hint: '1.tongji.edu.cn -> 个人课表 -> 导出 Excel 或粘贴' },
-  { name: '上海交通大学', system: '自研', hint: 'i.sjtu.edu.cn -> 课表查询 -> 粘贴源码或 CSV 导入' },
-  { name: '东南大学', system: '自研', hint: 'ehall 教务 -> 我的课表 -> 粘贴 HTML 表格' },
-  { name: '华南理工大学', system: '正方', hint: '正方教务 -> 课表查询 -> 右键复制表格 HTML' },
-  { name: '吉林大学', system: '青果', hint: '教务系统 -> 个人课表 -> 粘贴网页源码' },
-  { name: '湖南大学', system: '强智', hint: '强智教务 -> 理论课表 -> 粘贴 <table> HTML' },
-  { name: '重庆大学', system: '正方', hint: '正方教务 -> 学生个人课表 -> 粘贴 HTML' },
-  { name: '西北工业大学', system: '树维', hint: '翱翔教务 -> 我的课表 -> 粘贴 HTML' },
-  { name: '大连理工大学', system: '树维', hint: '教务系统 -> 我的课表 -> 粘贴 HTML' },
-  { name: '通用正方教务', system: '正方', hint: '兼容新版正方 V8/V9 与旧版正方表格结构' },
-  { name: '通用强智教务', system: '强智', hint: '兼容强智科技标准课表网格' },
-  { name: '通用 URP / 树维教务', system: 'URP', hint: '自动识别多行单元格与单双周标注' },
+  {
+    name: '西南交通大学',
+    system: '教务网',
+    url: 'https://jwc.swjtu.edu.cn/',
+    hint: '登录西南交通大学教务网（jwc.swjtu.edu.cn，校外访问需连接校园 VPN）→ 进入「本学期课程表」→ 右键保存为 .html 网页文件上传，或复制 <table> HTML 源码 / 课表文本粘贴到下方即可本地解析导入',
+  },
 ];

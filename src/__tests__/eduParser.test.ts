@@ -5,6 +5,7 @@ import {
   parseWeekExpression,
   SAMPLE_ZHENGFANG_HTML,
 } from '../utils/eduParser';
+import { UNIVERSITY_PRESETS } from '../data/presets';
 
 describe('eduParser', () => {
   it('parses Chinese week expressions including odd, even, and disjoint ranges', () => {
@@ -43,5 +44,12 @@ describe('eduParser', () => {
     expect(parsed.courses).toHaveLength(2);
     expect(parsed.courseTimes[1].type).toBe(1);
     expect(parsed.courseTimes[1].day).toBe(3);
+  });
+
+  it('keeps ONLY 西南交通大学 in academic portal presets', () => {
+    expect(UNIVERSITY_PRESETS).toHaveLength(1);
+    expect(UNIVERSITY_PRESETS[0].name).toBe('西南交通大学');
+    expect(UNIVERSITY_PRESETS[0].url).toBe('https://jwc.swjtu.edu.cn/');
+    expect(UNIVERSITY_PRESETS.some((s) => s.name.includes('清华') || s.name.includes('北大') || s.name.includes('北京'))).toBe(false);
   });
 });

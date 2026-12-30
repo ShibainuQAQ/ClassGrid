@@ -1,12 +1,13 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ExternalLink,
+  FileCode2,
   FileSpreadsheet,
   FileUp,
   GraduationCap,
   KeyRound,
-  Search,
   Sparkles,
   Upload,
 } from 'lucide-react';
@@ -34,23 +35,26 @@ interface ImportModalProps {
 export const ImportModal: React.FC<ImportModalProps> = ({ initialTab = 'edu', onClose }) => {
   const { dispatch, toast } = useScheduleStore();
   const [tab, setTab] = useState<ImportTab>(initialTab);
-  const [schoolQuery, setSchoolQuery] = useState('');
-  const [selectedSchool, setSelectedSchool] = useState(UNIVERSITY_PRESETS[2]);
+  const swjtu = UNIVERSITY_PRESETS[0];
   const [eduInput, setEduInput] = useState('');
   const [tokenInput, setTokenInput] = useState('');
   const [targetName, setTargetName] = useState('');
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<ImportedSchedulePayload | null>(null);
+  const eduHtmlFileRef = useRef<HTMLInputElement>(null);
   const wakeupFileRef = useRef<HTMLInputElement>(null);
   const sheetFileRef = useRef<HTMLInputElement>(null);
 
-  const filteredSchools = useMemo(() => {
-    const q = schoolQuery.trim().toLowerCase();
-    if (!q) return UNIVERSITY_PRESETS.slice(0, 12);
-    return UNIVERSITY_PRESETS.filter(
-      (s) => s.name.toLowerCase().includes(q) || s.system.toLowerCase().includes(q),
-    );
-  }, [schoolQuery]);
+  const handleEduHtmlFile = async (file: File) => {
+    setError('');
+    try {
+      const text = await file.text();
+      setEduInput(text);
+      handleParseEdu(text);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '读取 HTML 文件失败');
+    }
+  };
 
   const clearState = (nextTab: ImportTab) => {
     setTab(nextTab);
@@ -66,7 +70,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ initialTab = 'edu', on
       return;
     }
     try {
-      const name = targetName.trim() || `${selectedSchool.name}课表`;
+      const name = targetName.trim() || `${swjtu.name}课表`;
       const result = /<table|<tr|<td/i.test(raw)
         ? parseEduHtml(raw, name)
         : parseEduPlainText(raw, name);
@@ -137,7 +141,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ initialTab = 'edu', on
   return (
     <Modal
       title="导入课表"
-      subtitle="支持高校教务 HTML/文本、WakeUp 分享口令、.wakeup_schedule 备份文件及 Excel/CSV"
+      subtitle="支持西南交通大学教务网 HTML/文本、WakeUp 分享口令、.wakeup_schedule 备份文件及 Excel/CSV"
       onClose={onClose}
       maxWidthClass="max-w-3xl"
       footer={
@@ -292,73 +296,89 @@ export const ImportModal: React.FC<ImportModalProps> = ({ initialTab = 'edu', on
 
             {tab === 'edu' && (
               <div className="space-y-3.5">
-                <div className="relative">
-                  <Search
-                    className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'var(--text-muted)' }}
-                  />
-                  <input
-                    type="text"
-                    value={schoolQuery}
-                    onChange={(e) => setSchoolQuery(e.target.value)}
-                    placeholder="搜索你的学校或教务系统（如：浙大、正方、强智、URP、树维）"
-                    className="w-full pl-9 pr-3.5 py-2 rounded-xl text-xs outline-none"
-                    style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-color)' }}
-                  />
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                  {filteredSchools.map((s) => {
-                    const active = selectedSchool.name === s.name;
-                    return (
-                      <button
-                        key={s.name}
-                        type="button"
-                        onClick={() => setSelectedSchool(s)}
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-all"
-                        style={{
-                          backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                          color: active ? 'var(--accent)' : 'var(--text-secondary)',
-                          border: active ? '1px solid var(--accent)' : '1px solid transparent',
-                        }}
-                      >
-                        {s.name}
-                        <span className="opacity-65 ml-1">({s.system})</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="px-3.5 py-2.5 rounded-xl text-xs leading-relaxed" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>
-                  <div className="font-bold mb-0.5" style={{ color: 'var(--text-primary)' }}>
-                    {selectedSchool.name} · {selectedSchool.system}教务指引
+                <div
+                  className="rounded-2xl p-4 space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-color)',
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <GraduationCap className="w-5 h-5 shrink-0" style={{ color: 'var(--accent)' }} />
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold flex flex-wrap items-center gap-2">
+                          <span>{swjtu.name}{swjtu.system}</span>
+                          <span
+                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md tabular-nums"
+                            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                          >
+                            jwc.swjtu.edu.cn
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <a
+                      href={swjtu.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-white hover:opacity-90 shrink-0"
+                      style={{ backgroundColor: 'var(--accent)' }}
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      打开教务网
+                    </a>
                   </div>
-                  {selectedSchool.hint}。本应用为纯前端本地解析，不会上传或保存你的教务账号密码。
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    {swjtu.hint}。本应用为纯前端本地解析，不会上传或保存你的教务账号密码。
+                  </p>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                     <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                      粘贴 HTML 课表源码或纯文本课程行
+                      粘贴 HTML 课表源码、纯文本，或直接上传网页文件
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEduInput(SAMPLE_ZHENGFANG_HTML);
-                        handleParseEdu(SAMPLE_ZHENGFANG_HTML);
-                      }}
-                      className="flex items-center gap-1 text-xs font-semibold cursor-pointer hover:underline"
-                      style={{ color: 'var(--accent)' }}
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      加载正方教务示例一键体验
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <input
+                        ref={eduHtmlFileRef}
+                        type="file"
+                        accept=".html,.htm"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleEduHtmlFile(f);
+                          if (eduHtmlFileRef.current) eduHtmlFileRef.current.value = '';
+                        }}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => eduHtmlFileRef.current?.click()}
+                        className="flex items-center gap-1 text-xs font-semibold cursor-pointer hover:underline"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        <FileCode2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                        上传教务网 .html 文件
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEduInput(SAMPLE_ZHENGFANG_HTML);
+                          handleParseEdu(SAMPLE_ZHENGFANG_HTML);
+                        }}
+                        className="flex items-center gap-1 text-xs font-semibold cursor-pointer hover:underline"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        加载示例课表测试解析
+                      </button>
+                    </div>
                   </div>
                   <textarea
                     rows={6}
                     value={eduInput}
                     onChange={(e) => setEduInput(e.target.value)}
-                    placeholder={`支持两种粘贴方式：\n1. 教务系统课表 <table> HTML 源码（自动识别 rowspan、单双周、教师与教室）\n2. 纯文本行，例如：\n高等数学 周一 1-2节 1-16周 陈老师 理教105\n大学英语 周三 3-4节 1-15单 李老师 外语楼208`}
+                    placeholder={`支持三种导入方式：\n1. 点击上方「上传教务网 .html 文件」导入从西南交大教务网另存的课程表网页\n2. 粘贴西南交大教务网课表 <table> HTML 源码（自动识别 rowspan、单双周、教师与教室）\n3. 粘贴纯文本行，例如：\n高等数学 周一 1-2节 1-16周 陈老师 理教105`}
                     className="w-full px-3.5 py-2.5 rounded-xl text-xs font-mono outline-none resize-y"
                     style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border-color)' }}
                   />

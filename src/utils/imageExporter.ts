@@ -117,11 +117,17 @@ export async function renderScheduleCanvas(
       const scale = Math.max(totalWidth / img.width, totalHeight / img.height);
       const dw = img.width * scale;
       const dh = img.height * scale;
+      const offsetY =
+        app.backgroundPosition === 'top'
+          ? 0
+          : app.backgroundPosition === 'bottom'
+            ? totalHeight - dh
+            : (totalHeight - dh) / 2;
       ctx.save();
       if (app.backgroundBlur > 0) {
         ctx.filter = `blur(${app.backgroundBlur}px)`;
       }
-      ctx.drawImage(img, (totalWidth - dw) / 2, (totalHeight - dh) / 2, dw, dh);
+      ctx.drawImage(img, (totalWidth - dw) / 2, offsetY, dw, dh);
       ctx.restore();
     } catch {
       // Fallback silently to plain bg
