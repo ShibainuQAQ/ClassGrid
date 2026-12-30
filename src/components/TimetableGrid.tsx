@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Download, FileUp, Layers, Plus, Sparkles } from 'lucide-react';
+import { AlertTriangle, Download, FileUp, Layers, Plus, ScanSearch, Sparkles } from 'lucide-react';
 import { useScheduleStore } from '../store/useScheduleStore';
 import {
   getWeekDates,
@@ -142,6 +142,20 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
         ? '#181A20'
         : undefined;
 
+  const bgTextShadow = hasCustomBg
+    ? app.uiTextColorMode === 'white' || (app.uiTextColorMode === 'auto' && isDark)
+      ? '0 1px 3px rgba(0, 0, 0, 0.72)'
+      : '0 1px 2px rgba(255, 255, 255, 0.9)'
+    : undefined;
+
+  const secondaryUiTextColor =
+    uiTextColor ||
+    (hasCustomBg
+      ? isDark
+        ? 'rgba(241, 243, 247, 0.88)'
+        : 'rgba(24, 26, 32, 0.82)'
+      : 'var(--text-muted)');
+
   const handlePointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse') return;
     swipeStartX.current = e.clientX;
@@ -172,16 +186,21 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
       <div className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden">
         {/* Sticky Weekday Header */}
         <div
-          className="sticky top-0 z-20 flex items-stretch backdrop-blur-md"
+          className={`sticky top-0 z-20 flex items-stretch ${hasCustomBg ? 'backdrop-blur-[1.5px]' : 'backdrop-blur-md'}`}
           style={{
             backgroundColor: hasCustomBg
               ? isDark
-                ? 'rgba(15, 17, 21, 0.55)'
-                : 'rgba(255, 255, 255, 0.62)'
+                ? 'rgba(15, 17, 21, 0.16)'
+                : 'rgba(255, 255, 255, 0.18)'
               : isDark
                 ? 'rgba(15, 17, 21, 0.92)'
                 : 'rgba(248, 249, 251, 0.94)',
-            borderBottom: '1px solid var(--border-color)',
+            borderBottom: hasCustomBg
+              ? isDark
+                ? '1px solid rgba(255, 255, 255, 0.08)'
+                : '1px solid rgba(24, 26, 32, 0.06)'
+              : '1px solid var(--border-color)',
+            textShadow: bgTextShadow,
           }}
         >
           {/* Month Cell */}
@@ -192,7 +211,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             >
               {displayMonth}
             </span>
-            <span className="text-[10px] mt-0.5" style={{ color: uiTextColor || 'var(--text-muted)' }}>
+            <span className="text-[10px] mt-0.5 font-semibold" style={{ color: secondaryUiTextColor }}>
               月
             </span>
           </div>
@@ -214,7 +233,14 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                   <div
                     className="flex flex-col items-center justify-center px-1 sm:px-3 py-1 rounded-xl transition-colors w-full max-w-[68px]"
                     style={{
-                      backgroundColor: info.isToday ? 'var(--accent-soft)' : 'transparent',
+                      backgroundColor: info.isToday
+                        ? hasCustomBg
+                          ? isDark
+                            ? 'rgba(15, 17, 21, 0.56)'
+                            : 'rgba(255, 255, 255, 0.68)'
+                          : 'var(--accent-soft)'
+                        : 'transparent',
+                      textShadow: info.isToday && hasCustomBg ? 'none' : undefined,
                     }}
                   >
                     <span
@@ -228,10 +254,10 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                     </span>
                     {app.showDate && (
                       <span
-                        className="tabular-nums leading-tight mt-0.5 whitespace-nowrap"
+                        className="tabular-nums leading-tight mt-0.5 whitespace-nowrap font-medium"
                         style={{
                           fontSize: `${Math.max(10, app.headerTextSize - 1.5)}px`,
-                          color: info.isToday ? 'var(--accent)' : uiTextColor || 'var(--text-muted)',
+                          color: info.isToday ? 'var(--accent)' : secondaryUiTextColor,
                         }}
                       >
                         {info.dayOfMonth === 1 ? `${info.month}/1` : `${info.month}/${info.dayOfMonth}`}
@@ -279,10 +305,11 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               height: `${totalHeight}px`,
               backgroundColor: hasCustomBg
                 ? isDark
-                  ? 'rgba(15, 17, 21, 0.35)'
-                  : 'rgba(255, 255, 255, 0.45)'
+                  ? 'rgba(15, 17, 21, 0.10)'
+                  : 'rgba(255, 255, 255, 0.12)'
                 : 'transparent',
               borderRight: app.showGridLines ? '1px solid var(--grid-line)' : 'none',
+              textShadow: bgTextShadow,
             }}
             title="点击修改上课节次时间"
           >
@@ -291,22 +318,22 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
               return (
                 <div
                   key={nodeNum}
-                  className="flex flex-col items-center justify-center shrink-0 px-0.5"
+                  className="flex flex-col items-center justify-center shrink-0 px-0.5 overflow-hidden"
                   style={{
                     height: `${rowHeight}px`,
                     borderBottom: app.showGridLines ? '1px solid var(--grid-line)' : 'none',
                   }}
                 >
-                  <span className="text-xs sm:text-[13px] font-bold tabular-nums leading-none">
+                  <span className="text-[11px] sm:text-xs font-bold tabular-nums leading-none">
                     {nodeNum}
                   </span>
                   {app.showTime && tn && (
                     <div
-                      className="flex flex-col leading-[1.15] mt-1 text-[9px] sm:text-[10px] tabular-nums"
-                      style={{ color: uiTextColor || 'var(--text-muted)' }}
+                      className="flex flex-col leading-[1.1] mt-0.5 text-[8.5px] sm:text-[9.5px] tabular-nums font-medium"
+                      style={{ color: secondaryUiTextColor }}
                     >
                       <span>{tn.startTime}</span>
-                      <span className="opacity-75">{tn.endTime}</span>
+                      <span className="opacity-90">{tn.endTime}</span>
                     </div>
                   )}
                 </div>
@@ -596,9 +623,18 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                   <div className="grid grid-cols-1 gap-2 mt-4">
                     <button
                       type="button"
-                      onClick={() => onOpenModal({ type: 'import', initialTab: 'edu' })}
+                      onClick={() => onOpenModal({ type: 'import', initialTab: 'screenshot' })}
                       className="flex items-center justify-center gap-1.5 w-full py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer hover:opacity-90"
                       style={{ backgroundColor: 'var(--accent)' }}
+                    >
+                      <ScanSearch className="w-3.5 h-3.5" />
+                      课表截图自动识别
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenModal({ type: 'import', initialTab: 'edu' })}
+                      className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                      style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
                     >
                       <Download className="w-3.5 h-3.5" />
                       从西南交大教务网导入

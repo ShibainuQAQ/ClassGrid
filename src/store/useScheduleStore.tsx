@@ -13,7 +13,12 @@ import {
   ScheduleTable,
   TimeTable,
 } from '../types/schedule';
-import { DEFAULT_APPEARANCE, WAKEUP_COURSE_COLORS } from '../data/presets';
+import {
+  DEFAULT_APPEARANCE,
+  DEFAULT_MAX_WEEK,
+  DEFAULT_NODES_PER_DAY,
+  WAKEUP_COURSE_COLORS,
+} from '../data/presets';
 import { createInitialAppState } from '../data/demoSchedule';
 import { deleteWallpaperImage, getWallpaperImage, loadAppState, saveAppState } from '../utils/storage';
 import {
@@ -194,8 +199,8 @@ function reducer(state: AppState, action: Action): AppState {
         id: newId,
         tableName: payload.tableName || `导入课表 ${newId}`,
         startDate: payload.startDate || current.startDate,
-        maxWeek: payload.maxWeek ?? 20,
-        nodes: payload.nodes ?? 12,
+        maxWeek: payload.maxWeek ?? DEFAULT_MAX_WEEK,
+        nodes: payload.nodes ?? DEFAULT_NODES_PER_DAY,
         timeTableId: targetTimeTableId,
         appearance: { ...DEFAULT_APPEARANCE, themeMode: current.appearance.themeMode, accentColor: current.appearance.accentColor },
         courses: payload.courses,

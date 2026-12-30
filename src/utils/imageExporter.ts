@@ -75,7 +75,7 @@ export async function renderScheduleCanvas(
   const colWidth = 118;
   const headerHeight = 82;
   const dayHeaderHeight = 52;
-  const rowHeight = Math.max(54, Math.min(82, app.itemHeight));
+  const rowHeight = Math.max(44, Math.min(82, app.itemHeight));
   const totalWidth = axisWidth + colCount * colWidth + 24;
   const totalHeight = headerHeight + dayHeaderHeight + schedule.nodes * rowHeight + 36;
   const dpr = 2;

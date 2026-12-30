@@ -34,7 +34,7 @@ function weeksToCourseTimeFields(weeks: number[], maxWeek: number): {
   customWeeks?: number[];
 } {
   const sorted = [...new Set(weeks)].filter((w) => w >= 1 && w <= maxWeek).sort((a, b) => a - b);
-  if (sorted.length === 0) return { startWeek: 1, endWeek: Math.min(16, maxWeek), type: 0 };
+  if (sorted.length === 0) return { startWeek: 1, endWeek: Math.min(17, maxWeek), type: 0 };
   const s = sorted[0];
   const e = sorted[sorted.length - 1];
   if (sorted.length === e - s + 1) return { startWeek: s, endWeek: e, type: 0 };
@@ -71,7 +71,7 @@ export const CourseEditorModal: React.FC<CourseEditorModalProps> = ({
 
   const makeBlankSlot = (day = prefillDay, start = prefillNode): EditableSlot => {
     const end = Math.min(maxNodes, start + 1);
-    const defaultWeeks = Array.from({ length: Math.min(16, maxWeek) }, (_, i) => i + 1);
+    const defaultWeeks = Array.from({ length: Math.min(17, maxWeek) }, (_, i) => i + 1);
     return {
       key: `${Date.now()}-${Math.random()}`,
       day,

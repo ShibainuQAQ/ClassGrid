@@ -12,6 +12,7 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  ScanSearch,
   Settings,
   Settings2,
   Smartphone,
@@ -94,8 +95,14 @@ export const FunctionDrawer: React.FC<FunctionDrawerProps> = ({
       onClick: () => openAndClose({ type: 'appearance', initialSection: 'background' }),
     },
     {
+      label: '截图识别',
+      desc: '拍照·截图导入',
+      icon: <ScanSearch className="w-5 h-5" />,
+      onClick: () => openAndClose({ type: 'import', initialTab: 'screenshot' }),
+    },
+    {
       label: '上课时间',
-      desc: '节次·冬夏令时',
+      desc: '节次·默认11节',
       icon: <Clock className="w-5 h-5" />,
       onClick: () => openAndClose({ type: 'timeTable' }),
     },

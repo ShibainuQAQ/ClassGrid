@@ -174,7 +174,7 @@ export function parseSpreadsheetRows(
     const step = Math.max(1, Number.isFinite(rawEnd) && rawEnd >= startNode ? rawEnd - startNode + 1 : 1);
     const teacher = String(row['老师'] ?? row['教师'] ?? row['teacher'] ?? '').trim();
     const room = String(row['地点'] ?? row['教室'] ?? row['room'] ?? '').trim();
-    const weekRaw = String(row['周数'] ?? row['周次'] ?? row['weeks'] ?? '1-16').trim();
+    const weekRaw = String(row['周数'] ?? row['周次'] ?? row['weeks'] ?? '1-17').trim();
     const weekSpec = parseWeekExpression(weekRaw);
 
     if (day < 1 || day > 7) {
@@ -205,8 +205,8 @@ export function parseSpreadsheetRows(
 
   return {
     tableName,
-    maxWeek: Math.max(16, ...courseTimes.map((ct) => ct.endWeek)),
-    nodes: Math.max(12, ...courseTimes.map((ct) => ct.startNode + ct.step - 1)),
+    maxWeek: Math.max(17, ...courseTimes.map((ct) => ct.endWeek)),
+    nodes: Math.max(11, ...courseTimes.map((ct) => ct.startNode + ct.step - 1)),
     courses: Array.from(courseMap.values()),
     courseTimes,
     warnings: warnings.length > 0 ? warnings : undefined,

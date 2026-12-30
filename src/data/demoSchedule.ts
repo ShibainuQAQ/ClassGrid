@@ -2,6 +2,8 @@ import { AppState, ScheduleTable } from '../types/schedule';
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_GLOBAL_SETTINGS,
+  DEFAULT_MAX_WEEK,
+  DEFAULT_NODES_PER_DAY,
   DEFAULT_REMINDERS,
   DEFAULT_TIMETABLES,
 } from './presets';
@@ -18,8 +20,8 @@ export function createInitialAppState(): AppState {
     id: 1,
     tableName: '我的课表',
     startDate,
-    maxWeek: 20,
-    nodes: 12,
+    maxWeek: DEFAULT_MAX_WEEK,
+    nodes: DEFAULT_NODES_PER_DAY,
     timeTableId: 1,
     appearance: {
       ...DEFAULT_APPEARANCE,
@@ -29,7 +31,7 @@ export function createInitialAppState(): AppState {
   };
 
   return {
-    version: 2,
+    version: 3,
     activeScheduleId: 1,
     schedules: [emptySchedule],
     timeTables: DEFAULT_TIMETABLES.map((t) => ({

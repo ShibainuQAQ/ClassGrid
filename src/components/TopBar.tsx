@@ -89,12 +89,12 @@ export const TopBar: React.FC<TopBarProps> = ({ hasCustomBg = false, onOpenDrawe
 
   return (
     <header
-      className="sticky top-0 z-30 shrink-0 px-3 sm:px-5 safe-top pb-2.5 backdrop-blur-xl transition-colors"
+      className={`sticky top-0 z-30 shrink-0 px-3 sm:px-5 safe-top pb-2.5 transition-colors ${hasCustomBg ? 'backdrop-blur-sm' : 'backdrop-blur-xl'}`}
       style={{
         backgroundColor: hasCustomBg
           ? isDark
-            ? 'rgba(23, 26, 33, 0.52)'
-            : 'rgba(255, 255, 255, 0.58)'
+            ? 'rgba(23, 26, 33, 0.28)'
+            : 'rgba(255, 255, 255, 0.30)'
           : isDark
             ? 'rgba(23, 26, 33, 0.86)'
             : 'rgba(255, 255, 255, 0.86)',

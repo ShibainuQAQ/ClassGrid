@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Calendar, Check, Copy, Eraser, Plus, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
+import { NumericStepperInput } from './NumericStepperInput';
 import { useScheduleStore } from '../store/useScheduleStore';
 import { getCurrentSemesterWeek, inferStartDateFromCurrentWeek } from '../utils/dateUtils';
 
@@ -110,45 +111,37 @@ export const ScheduleManagerModal: React.FC<ScheduleManagerModalProps> = ({ onCl
               </div>
             </div>
 
-            <label className="block">
-              <span className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                学期总周数（{activeSchedule.maxWeek} 周）
-              </span>
-              <input
-                type="range"
-                min={1}
-                max={30}
-                value={activeSchedule.maxWeek}
-                onChange={(e) =>
-                  dispatch({
-                    type: 'UPDATE_SCHEDULE_META',
-                    id: activeSchedule.id,
-                    patch: { maxWeek: Number(e.target.value) },
-                  })
-                }
-                className="wakeup-slider w-full mt-2"
-              />
-            </label>
+            <NumericStepperInput
+              label="学期总周数"
+              value={activeSchedule.maxWeek}
+              min={1}
+              max={30}
+              step={1}
+              unit="周"
+              onChange={(v) =>
+                dispatch({
+                  type: 'UPDATE_SCHEDULE_META',
+                  id: activeSchedule.id,
+                  patch: { maxWeek: v },
+                })
+              }
+            />
 
-            <label className="block">
-              <span className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                每天总节数（{activeSchedule.nodes} 节）
-              </span>
-              <input
-                type="range"
-                min={6}
-                max={20}
-                value={activeSchedule.nodes}
-                onChange={(e) =>
-                  dispatch({
-                    type: 'UPDATE_SCHEDULE_META',
-                    id: activeSchedule.id,
-                    patch: { nodes: Number(e.target.value) },
-                  })
-                }
-                className="wakeup-slider w-full mt-2"
-              />
-            </label>
+            <NumericStepperInput
+              label="每天总节数"
+              value={activeSchedule.nodes}
+              min={6}
+              max={20}
+              step={1}
+              unit="节"
+              onChange={(v) =>
+                dispatch({
+                  type: 'UPDATE_SCHEDULE_META',
+                  id: activeSchedule.id,
+                  patch: { nodes: v },
+                })
+              }
+            />
 
             <label className="block sm:col-span-2">
               <span className="text-xs font-semibold block mb-1.5" style={{ color: 'var(--text-secondary)' }}>

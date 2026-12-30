@@ -22,6 +22,10 @@ import { ToastContainer } from './components/ToastContainer';
 import { ActiveModal, UpdateCheckResult } from './types/schedule';
 import { getIsoWeekday, getTodayStr, resolveDaySchedule, timeToMinutes } from './utils/dateUtils';
 import { checkForAppUpdate, getSkippedVersion } from './utils/updater';
+import {
+  consumePendingSharedScreenshot,
+  subscribeSharedScreenshot,
+} from './utils/screenshotParser';
 
 const AppShell: React.FC = () => {
   const { state, activeSchedule, activeTimeTable, currentSemesterWeek, isDark, wallpaperDataUrl, toast } =
@@ -49,6 +53,27 @@ const AppShell: React.FC = () => {
   const isStandaloneWidget =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('widget') === 'today';
+
+  // Automatic silent version check on app launch (respects 全局设置 -> 自动检查更新)
+  useEffect(() => {
+    if (isStandaloneWidget) return;
+    consumePendingSharedScreenshot().then((dataUrl) => {
+      if (dataUrl) {
+        setModal({
+          type: 'import',
+          initialTab: 'screenshot',
+          initialScreenshotDataUrl: dataUrl,
+        });
+      }
+    });
+    return subscribeSharedScreenshot((dataUrl) => {
+      setModal({
+        type: 'import',
+        initialTab: 'screenshot',
+        initialScreenshotDataUrl: dataUrl,
+      });
+    });
+  }, [isStandaloneWidget]);
 
   // Automatic silent version check on app launch (respects 全局设置 -> 自动检查更新)
   useEffect(() => {
@@ -274,7 +299,11 @@ const AppShell: React.FC = () => {
           />
         )}
         {modal?.type === 'import' && (
-          <ImportModal initialTab={modal.initialTab} onClose={() => setModal(null)} />
+          <ImportModal
+            initialTab={modal.initialTab}
+            initialScreenshotDataUrl={modal.initialScreenshotDataUrl}
+            onClose={() => setModal(null)}
+          />
         )}
         {modal?.type === 'export' && (
           <ExportShareModal initialTab={modal.initialTab} onClose={() => setModal(null)} />

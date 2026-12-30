@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookmarkCheck, ImagePlus, Monitor, Moon, RotateCcw, Sun, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
+import { NumericStepperInput } from './NumericStepperInput';
 import { useScheduleStore } from '../store/useScheduleStore';
 import { ACCENT_THEMES, BACKGROUND_GRADIENTS } from '../data/presets';
 import { compressImageFile, saveWallpaperImage } from '../utils/storage';
@@ -448,156 +449,101 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ initialSection
           {app.backgroundType !== 'none' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               {app.backgroundType === 'image' && (
-                <label className="block">
-                  <div className="flex justify-between text-xs mb-1.5">
-                    <span className="font-semibold">背景模糊</span>
-                    <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                      {app.backgroundBlur} px
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={20}
-                    value={app.backgroundBlur}
-                    onChange={(e) => patch({ backgroundBlur: Number(e.target.value) })}
-                    className="wakeup-slider w-full"
-                  />
-                </label>
-              )}
-              <label className="block">
-                <div className="flex justify-between text-xs mb-1.5">
-                  <span className="font-semibold">背景蒙层（亮 / 暗）</span>
-                  <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                    {Math.round(app.backgroundDim * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={-0.6}
-                  max={0.7}
-                  step={0.05}
-                  value={app.backgroundDim}
-                  onChange={(e) => patch({ backgroundDim: Number(e.target.value) })}
-                  className="wakeup-slider w-full"
+                <NumericStepperInput
+                  label="背景模糊"
+                  value={app.backgroundBlur}
+                  min={0}
+                  max={20}
+                  step={1}
+                  unit="px"
+                  onChange={(v) => patch({ backgroundBlur: v })}
                 />
-              </label>
+              )}
+              <NumericStepperInput
+                label="背景蒙层（亮 / 暗）"
+                value={Math.round(app.backgroundDim * 100)}
+                min={-60}
+                max={70}
+                step={5}
+                unit="%"
+                hint="负值变亮 · 正值变暗"
+                onChange={(v) => patch({ backgroundDim: Number((v / 100).toFixed(2)) })}
+              />
             </div>
           )}
         </section>
 
-        {/* Course Card Sliders */}
+        {/* Course Card Numeric Controls */}
         <section className="space-y-3.5 rounded-2xl p-4" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-          <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-            课程格子样式
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              课程格子样式
+            </h3>
+            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              点击 − / + 或直接输入数字，防止滑动误触
+            </span>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block">
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-semibold">每节格子高度</span>
-                <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                  {app.itemHeight} px
-                </span>
-              </div>
-              <input
-                type="range"
-                min={46}
-                max={92}
-                value={app.itemHeight}
-                onChange={(e) => patch({ itemHeight: Number(e.target.value) })}
-                className="wakeup-slider w-full"
-              />
-            </label>
+            <NumericStepperInput
+              label="每节格子高度"
+              value={app.itemHeight}
+              min={40}
+              max={96}
+              step={1}
+              unit="dp"
+              onChange={(v) => patch({ itemHeight: v })}
+            />
 
-            <label className="block">
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-semibold">格子圆角</span>
-                <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                  {app.itemRadius} px
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={18}
-                value={app.itemRadius}
-                onChange={(e) => patch({ itemRadius: Number(e.target.value) })}
-                className="wakeup-slider w-full"
-              />
-            </label>
+            <NumericStepperInput
+              label="格子圆角"
+              value={app.itemRadius}
+              min={0}
+              max={20}
+              step={1}
+              unit="px"
+              onChange={(v) => patch({ itemRadius: v })}
+            />
 
-            <label className="block">
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-semibold">格子不透明度</span>
-                <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                  {Math.round(app.itemAlpha * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0.4}
-                max={1}
-                step={0.02}
-                value={app.itemAlpha}
-                onChange={(e) => patch({ itemAlpha: Number(e.target.value) })}
-                className="wakeup-slider w-full"
-              />
-            </label>
+            <NumericStepperInput
+              label="格子不透明度"
+              value={Math.round(app.itemAlpha * 100)}
+              min={35}
+              max={100}
+              step={2}
+              unit="%"
+              onChange={(v) => patch({ itemAlpha: Number((v / 100).toFixed(2)) })}
+            />
 
-            <label className="block">
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-semibold">课程文字大小</span>
-                <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                  {app.itemTextSize} px
-                </span>
-              </div>
-              <input
-                type="range"
-                min={10}
-                max={15}
-                step={0.5}
-                value={app.itemTextSize}
-                onChange={(e) => patch({ itemTextSize: Number(e.target.value) })}
-                className="wakeup-slider w-full"
-              />
-            </label>
+            <NumericStepperInput
+              label="课程文字大小"
+              value={app.itemTextSize}
+              min={10}
+              max={16}
+              step={0.5}
+              unit="px"
+              onChange={(v) => patch({ itemTextSize: v })}
+            />
 
-            <label className="block">
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-semibold">表头文字大小</span>
-                <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                  {app.headerTextSize} px
-                </span>
-              </div>
-              <input
-                type="range"
-                min={10}
-                max={15}
-                step={0.5}
-                value={app.headerTextSize}
-                onChange={(e) => patch({ headerTextSize: Number(e.target.value) })}
-                className="wakeup-slider w-full"
-              />
-            </label>
+            <NumericStepperInput
+              label="表头文字大小"
+              value={app.headerTextSize}
+              min={10}
+              max={16}
+              step={0.5}
+              unit="px"
+              onChange={(v) => patch({ headerTextSize: v })}
+            />
 
-            <label className="block">
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="font-semibold">非本周课程不透明比</span>
-                <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                  {Math.round(app.otherWeekAlpha * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0.15}
-                max={0.85}
-                step={0.05}
-                value={app.otherWeekAlpha}
-                onChange={(e) => patch({ otherWeekAlpha: Number(e.target.value) })}
-                className="wakeup-slider w-full"
-              />
-            </label>
+            <NumericStepperInput
+              label="非本周课程不透明比"
+              value={Math.round(app.otherWeekAlpha * 100)}
+              min={15}
+              max={85}
+              step={5}
+              unit="%"
+              onChange={(v) => patch({ otherWeekAlpha: Number((v / 100).toFixed(2)) })}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

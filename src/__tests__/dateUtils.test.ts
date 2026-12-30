@@ -17,16 +17,37 @@ import { createInitialAppState } from '../data/demoSchedule';
 import { CourseTime, ScheduleTable } from '../types/schedule';
 
 describe('initial empty state', () => {
-  it('starts with ZERO default courses, countdowns, overrides, or date adjustments', () => {
+  it('starts with ZERO default courses, 17 weeks, 11 nodes, 50dp cell height, and 1 default timetable', () => {
     const state = createInitialAppState();
-    expect(state.version).toBe(2);
+    expect(state.version).toBe(3);
     expect(state.schedules).toHaveLength(1);
     expect(state.schedules[0].tableName).toBe('我的课表');
+    expect(state.schedules[0].maxWeek).toBe(17);
+    expect(state.schedules[0].nodes).toBe(11);
+    expect(state.schedules[0].appearance.itemHeight).toBe(50);
     expect(state.schedules[0].courses).toHaveLength(0);
     expect(state.schedules[0].courseTimes).toHaveLength(0);
     expect(state.holidayOverrides).toHaveLength(0);
     expect(state.dateAdjustments).toHaveLength(0);
     expect(state.countdowns).toHaveLength(0);
+
+    expect(DEFAULT_TIMETABLES).toHaveLength(1);
+    const tt = DEFAULT_TIMETABLES[0];
+    expect(tt.nodes).toHaveLength(11);
+    expect(tt.nodes.map((n) => `${n.startTime}-${n.endTime}`)).toEqual([
+      '08:00-08:45',
+      '08:50-09:35',
+      '09:50-10:35',
+      '10:40-11:25',
+      '11:30-12:15',
+      '14:00-14:45',
+      '14:50-15:35',
+      '15:40-16:25',
+      '16:40-17:25',
+      '17:30-18:15',
+      '19:30-21:45',
+    ]);
+    expect(validateTimeTable(tt)).toHaveLength(0);
   });
 });
 

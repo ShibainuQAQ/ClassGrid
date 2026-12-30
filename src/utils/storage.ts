@@ -2,7 +2,10 @@ import { AppState } from '../types/schedule';
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_GLOBAL_SETTINGS,
+  DEFAULT_MAX_WEEK,
+  DEFAULT_NODES_PER_DAY,
   DEFAULT_REMINDERS,
+  DEFAULT_TIMETABLES,
 } from '../data/presets';
 import { createInitialAppState } from '../data/demoSchedule';
 
@@ -36,17 +39,49 @@ export function loadAppState(): AppState | null {
       return createInitialAppState();
     }
 
-    // Safely hydrate new v2 fields onto existing user schedules
+    // Safely hydrate new v3 fields onto existing user schedules
+    const isLegacyV2 = (parsed.version ?? 1) < 3;
+    const isUntouchedLegacyTimeTables =
+      isLegacyV2 &&
+      Array.isArray(parsed.timeTables) &&
+      parsed.timeTables.length === 2 &&
+      parsed.timeTables[0]?.name === '默认作息表（冬令时）' &&
+      parsed.timeTables[1]?.name === '夏令时作息表' &&
+      parsed.timeTables[0]?.nodes?.length === 12 &&
+      parsed.timeTables[1]?.nodes?.length === 12;
+
+    const timeTables = isUntouchedLegacyTimeTables
+      ? DEFAULT_TIMETABLES.map((t) => ({
+          ...t,
+          nodes: t.nodes.map((n) => ({ ...n })),
+        }))
+      : parsed.timeTables;
+
     return {
       ...parsed,
-      version: 2,
-      schedules: parsed.schedules.map((s) => ({
-        ...s,
-        appearance: {
-          ...DEFAULT_APPEARANCE,
-          ...s.appearance,
-        },
-      })),
+      version: 3,
+      timeTables,
+      schedules: parsed.schedules.map((s) => {
+        const isEmpty = !s.courses || s.courses.length === 0;
+        const maxWeek = isLegacyV2 && isEmpty && s.maxWeek === 20 ? DEFAULT_MAX_WEEK : s.maxWeek;
+        const nodes = isLegacyV2 && isEmpty && s.nodes === 12 ? DEFAULT_NODES_PER_DAY : s.nodes;
+        const timeTableId = isUntouchedLegacyTimeTables && s.timeTableId === 2 ? 1 : s.timeTableId;
+        const itemHeight =
+          isLegacyV2 && s.appearance?.itemHeight === 62
+            ? DEFAULT_APPEARANCE.itemHeight
+            : s.appearance?.itemHeight;
+        return {
+          ...s,
+          maxWeek,
+          nodes,
+          timeTableId,
+          appearance: {
+            ...DEFAULT_APPEARANCE,
+            ...s.appearance,
+            ...(itemHeight !== undefined ? { itemHeight } : {}),
+          },
+        };
+      }),
       holidayOverrides: Array.isArray(parsed.holidayOverrides) ? parsed.holidayOverrides : [],
       dateAdjustments: Array.isArray(parsed.dateAdjustments) ? parsed.dateAdjustments : [],
       countdowns: Array.isArray(parsed.countdowns) ? parsed.countdowns : [],

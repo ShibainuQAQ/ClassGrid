@@ -85,7 +85,7 @@ export const TimeTableModal: React.FC<TimeTableModalProps> = ({ onClose }) => {
   return (
     <Modal
       title="上课时间设置"
-      subtitle="支持冬令时 / 夏令时等多套作息表，精确调整每节课起止时间"
+      subtitle="精确调整每节课起止时间，也可按需新建自定义作息表"
       onClose={onClose}
       maxWidthClass="max-w-2xl"
       footer={

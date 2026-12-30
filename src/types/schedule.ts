@@ -235,7 +235,7 @@ export type ActiveModal =
   | { type: 'scheduleManager' }
   | { type: 'timeTable' }
   | { type: 'appearance'; initialSection?: 'background' }
-  | { type: 'import'; initialTab?: 'edu' | 'token' | 'file' | 'excel' }
+  | { type: 'import'; initialTab?: 'screenshot' | 'edu' | 'token' | 'file' | 'excel'; initialScreenshotDataUrl?: string }
   | { type: 'export'; initialTab?: 'share' | 'file' | 'ics' | 'image' | 'backup' }
   | { type: 'holiday'; initialTab?: 'dateAdjust' | 'weekAdjust' | 'holidays' }
   | { type: 'countdown' }

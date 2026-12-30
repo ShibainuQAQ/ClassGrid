@@ -88,6 +88,9 @@ export const BACKGROUND_GRADIENTS: BackgroundGradientPreset[] = [
   },
 ];
 
+export const DEFAULT_MAX_WEEK = 17;
+export const DEFAULT_NODES_PER_DAY = 11;
+
 export const DEFAULT_APPEARANCE: AppearanceConfig = {
   themeMode: 'light',
   accentColor: '#FF5C77',
@@ -98,7 +101,7 @@ export const DEFAULT_APPEARANCE: AppearanceConfig = {
   backgroundPosition: 'center',
   backgroundBlur: 0,
   backgroundDim: 0,
-  itemHeight: 62,
+  itemHeight: 50,
   itemRadius: 10,
   itemAlpha: 0.94,
   itemTextSize: 12,
@@ -223,46 +226,23 @@ export const CHINA_LEGAL_HOLIDAYS_2026_2027: Record<string, string> = {
 export const DEFAULT_TIMETABLES: TimeTable[] = [
   {
     id: 1,
-    name: '默认作息表（冬令时）',
+    name: '默认作息表',
     courseLen: 45,
-    sameLen: true,
+    sameLen: false,
     sameBreakLen: false,
-    theBreakLen: 10,
+    theBreakLen: 5,
     nodes: [
       { node: 1, startTime: '08:00', endTime: '08:45' },
-      { node: 2, startTime: '08:55', endTime: '09:40' },
-      { node: 3, startTime: '10:00', endTime: '10:45' },
-      { node: 4, startTime: '10:55', endTime: '11:40' },
-      { node: 5, startTime: '14:00', endTime: '14:45' },
-      { node: 6, startTime: '14:55', endTime: '15:40' },
-      { node: 7, startTime: '16:00', endTime: '16:45' },
-      { node: 8, startTime: '16:55', endTime: '17:40' },
-      { node: 9, startTime: '18:30', endTime: '19:15' },
-      { node: 10, startTime: '19:25', endTime: '20:10' },
-      { node: 11, startTime: '20:20', endTime: '21:05' },
-      { node: 12, startTime: '21:15', endTime: '22:00' },
-    ],
-  },
-  {
-    id: 2,
-    name: '夏令时作息表',
-    courseLen: 45,
-    sameLen: true,
-    sameBreakLen: false,
-    theBreakLen: 10,
-    nodes: [
-      { node: 1, startTime: '08:00', endTime: '08:45' },
-      { node: 2, startTime: '08:55', endTime: '09:40' },
-      { node: 3, startTime: '10:00', endTime: '10:45' },
-      { node: 4, startTime: '10:55', endTime: '11:40' },
-      { node: 5, startTime: '14:30', endTime: '15:15' },
-      { node: 6, startTime: '15:25', endTime: '16:10' },
-      { node: 7, startTime: '16:30', endTime: '17:15' },
-      { node: 8, startTime: '17:25', endTime: '18:10' },
-      { node: 9, startTime: '19:00', endTime: '19:45' },
-      { node: 10, startTime: '19:55', endTime: '20:40' },
-      { node: 11, startTime: '20:50', endTime: '21:35' },
-      { node: 12, startTime: '21:45', endTime: '22:30' },
+      { node: 2, startTime: '08:50', endTime: '09:35' },
+      { node: 3, startTime: '09:50', endTime: '10:35' },
+      { node: 4, startTime: '10:40', endTime: '11:25' },
+      { node: 5, startTime: '11:30', endTime: '12:15' },
+      { node: 6, startTime: '14:00', endTime: '14:45' },
+      { node: 7, startTime: '14:50', endTime: '15:35' },
+      { node: 8, startTime: '15:40', endTime: '16:25' },
+      { node: 9, startTime: '16:40', endTime: '17:25' },
+      { node: 10, startTime: '17:30', endTime: '18:15' },
+      { node: 11, startTime: '19:30', endTime: '21:45' },
     ],
   },
 ];

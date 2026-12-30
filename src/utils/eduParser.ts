@@ -16,7 +16,7 @@ export interface ParsedWeekSpec {
  * - "1-8,10,12-16周"
  * - "第5周"
  */
-export function parseWeekExpression(expr: string, defaultMax = 16): ParsedWeekSpec {
+export function parseWeekExpression(expr: string, defaultMax = 17): ParsedWeekSpec {
   const clean = expr
     .replace(/[（]/g, '(')
     .replace(/[）]/g, ')')
@@ -152,7 +152,7 @@ export function parseEduCellText(
 
     let startNode = defaultStartNode;
     let step = defaultStep;
-    let weekSpec: ParsedWeekSpec = { startWeek: 1, endWeek: 16, type: 0 };
+    let weekSpec: ParsedWeekSpec = { startWeek: 1, endWeek: 17, type: 0 };
     let teacher = '';
     let room = '';
 
@@ -367,11 +367,11 @@ export function parseEduHtml(html: string, tableName = '教务导入课表'): Im
   }
 
   const maxWeek = Math.max(
-    16,
+    17,
     ...deduped.map((ct) => ct.endWeek),
   );
   const maxNode = Math.max(
-    12,
+    11,
     ...deduped.map((ct) => ct.startNode + ct.step - 1),
   );
 
@@ -434,7 +434,7 @@ export function parseEduPlainText(text: string, tableName = '文本导入课表'
           !t.includes('节') &&
           !/^(星期|周)[一二三四五六日天]$/.test(t) &&
           ((/周/.test(t) && /\d/.test(t)) || /^\d+[-—~至到,]\d+(?:[单双]周?|[(（][单双][)）])?$/.test(t) || /^\d+[单双]$/.test(t)),
-      ) || '1-16周';
+      ) || '1-17周';
     const weekSpec = parseWeekExpression(weekToken);
 
     const usedTokens = new Set([courseName, dayMatch[0], nodeMatch[0], weekToken]);
@@ -475,8 +475,8 @@ export function parseEduPlainText(text: string, tableName = '文本导入课表'
 
   return {
     tableName,
-    maxWeek: Math.max(16, ...courseTimes.map((ct) => ct.endWeek)),
-    nodes: Math.max(12, ...courseTimes.map((ct) => ct.startNode + ct.step - 1)),
+    maxWeek: Math.max(17, ...courseTimes.map((ct) => ct.endWeek)),
+    nodes: Math.max(11, ...courseTimes.map((ct) => ct.startNode + ct.step - 1)),
     courses: Array.from(courseMap.values()),
     courseTimes,
   };
